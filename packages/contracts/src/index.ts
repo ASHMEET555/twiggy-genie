@@ -45,3 +45,13 @@ export {
   type SafeRestaurantView,
   type VegType,
 } from "./catalogue.js";
+export {
+  evalTokenRequestSchema,
+  loginRequestSchema,
+  profilePatchSchema,
+  signupRequestSchema,
+  type EvalTokenRequest,
+  type LoginRequest,
+  type ProfilePatch,
+  type SignupRequest,
+} from "./auth.js";

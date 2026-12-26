@@ -13,4 +13,5 @@ catalog:
   tsx: 4.23.16
 
 allowBuilds:
+  argon2: true
   esbuild: true

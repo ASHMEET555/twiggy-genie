@@ -42,7 +42,7 @@ export async function checkDatabaseReady(): Promise<ReadyStatus> {
       restaurants === 120 &&
       dishes === 3000 &&
       centroids === 6 &&
-      migrations >= 1 &&
+      migrations >= 2 &&
       uneven_restaurants === 0,
     restaurants,
     dishes,
