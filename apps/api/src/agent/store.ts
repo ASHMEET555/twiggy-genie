@@ -46,6 +46,47 @@ export type StoredMessage = {
   request_id: string | null;
 };
 
+export type ConversationListItem = {
+  id: string;
+  updated_at: string;
+  preview: string;
+};
+
+export async function listConversations(
+  userId: string,
+): Promise<ConversationListItem[]> {
+  const result = await query<{
+    id: string;
+    updated_at: Date;
+    preview: string | null;
+  }>(
+    `
+    SELECT
+      conversations.id,
+      conversations.updated_at,
+      (
+        SELECT messages.content ->> 'text'
+        FROM messages
+        WHERE messages.conversation_id = conversations.id
+          AND messages.role = 'USER'
+          AND COALESCE(messages.content ->> 'text', '') <> '[approve]'
+        ORDER BY messages.sequence ASC
+        LIMIT 1
+      ) AS preview
+    FROM conversations
+    WHERE conversations.user_id = $1
+    ORDER BY conversations.updated_at DESC
+    LIMIT 40
+    `,
+    [userId],
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    updated_at: row.updated_at.toISOString(),
+    preview: row.preview?.trim() || "New chat",
+  }));
+}
+
 export async function loadConversation(
   userId: string,
   conversationId: string,
@@ -302,6 +343,17 @@ export async function markOrdered(
     WHERE conversation_id = $1 AND user_id = $2
     `,
     [conversationId, userId, orderId],
+  );
+  await query(
+    `
+    UPDATE conversations
+    SET structured_intent_state = '{}'::jsonb,
+        last_referenced_dish_id = NULL,
+        context_version = context_version + 1,
+        updated_at = now()
+    WHERE id = $1 AND user_id = $2
+    `,
+    [conversationId, userId],
   );
 }
 

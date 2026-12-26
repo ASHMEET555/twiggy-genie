@@ -413,6 +413,38 @@ export async function mintMcpToken(userId: string): Promise<{
   };
 }
 
+export async function listMcpTokens(userId: string): Promise<
+  Array<{
+    id: string;
+    name: string;
+    created_at: string;
+    expires_at: string;
+    last_used_at: string | null;
+  }>
+> {
+  const result = await query<{
+    id: string;
+    created_at: Date;
+    expires_at: Date;
+    last_seen: Date | null;
+  }>(
+    `
+    SELECT id, created_at, expires_at, last_seen
+    FROM auth_tokens
+    WHERE user_id = $1 AND scope = 'MCP' AND revoked_at IS NULL AND expires_at > now()
+    ORDER BY created_at DESC
+    `,
+    [userId],
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    name: "MCP token",
+    created_at: row.created_at.toISOString(),
+    expires_at: row.expires_at.toISOString(),
+    last_used_at: row.last_seen ? row.last_seen.toISOString() : null,
+  }));
+}
+
 export async function revokeMcpToken(
   userId: string,
   tokenId: string,

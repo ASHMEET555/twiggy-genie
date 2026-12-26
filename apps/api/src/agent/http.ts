@@ -1,17 +1,24 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { chatApproveSchema, chatRequestSchema } from "@twiggy/contracts";
+import { originAllowed } from "../auth/config.js";
 import { createOpaqueToken } from "../auth/crypto.js";
 import { readJsonBody, sendJson } from "../auth/http-util.js";
 import type { AuthUser } from "../auth/session.js";
 import { runApproveTurn, runChatTurn, type ChatEvent } from "./controller.js";
 import { allowChatRequest } from "./rate-limit.js";
-import { listRecentMessages, loadApproval, loadConversation } from "./store.js";
+import {
+  listConversations,
+  listRecentMessages,
+  loadApproval,
+  loadConversation,
+} from "./store.js";
 
-function csrfOk(req: IncomingMessage, auth: AuthUser, origin: string): boolean {
+function csrfOk(req: IncomingMessage, auth: AuthUser): boolean {
   if (auth.via === "bearer") {
     return true;
   }
-  return req.headers.origin === origin;
+  const origin = req.headers.origin;
+  return originAllowed(typeof origin === "string" ? origin : undefined);
 }
 
 function writeSse(res: ServerResponse, event: ChatEvent): void {
@@ -32,9 +39,8 @@ export async function handleChat(
   req: IncomingMessage,
   res: ServerResponse,
   auth: AuthUser,
-  origin: string,
 ): Promise<void> {
-  if (!csrfOk(req, auth, origin)) {
+  if (!csrfOk(req, auth)) {
     sendJson(res, 403, {
       ok: false,
       error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
@@ -74,9 +80,8 @@ export async function handleChatApprove(
   req: IncomingMessage,
   res: ServerResponse,
   auth: AuthUser,
-  origin: string,
 ): Promise<void> {
-  if (!csrfOk(req, auth, origin)) {
+  if (!csrfOk(req, auth)) {
     sendJson(res, 403, {
       ok: false,
       error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
@@ -138,7 +143,18 @@ export async function handleGetConversation(
           stage: approval.stage,
           expires_at: approval.expires_at,
           quote: approval.quote_snapshot,
+          last_order_id: approval.last_order_id,
         }
       : null,
+  });
+}
+
+export async function handleListConversations(
+  res: ServerResponse,
+  auth: AuthUser,
+): Promise<void> {
+  sendJson(res, 200, {
+    ok: true,
+    conversations: await listConversations(auth.userId),
   });
 }

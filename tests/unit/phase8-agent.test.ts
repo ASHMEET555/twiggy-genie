@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { isDecline, isFreshApproval } from "../../apps/api/src/agent/consent.js";
 import { decryptSecret, encryptSecret } from "../../apps/api/src/agent/crypto.js";
-import { mergeConstraints, parseGenieIntent } from "../../apps/api/src/agent/intent.js";
+import {
+  isCheckoutReview,
+  mergeConstraints,
+  parseGenieIntent,
+} from "../../apps/api/src/agent/intent.js";
 import { containsSecretLeak, redactForModel } from "../../apps/api/src/agent/redact.js";
 
 describe("phase 8 consent parser", () => {
@@ -40,6 +44,26 @@ describe("phase 8 intent parser", () => {
 
   it("keeps an explicit dish order as an order even with quantity", () => {
     expect(parseGenieIntent("order D0407 qty 10").action).toBe("ORDER");
+  });
+
+  it("treats a named dish request as a dish search, not a cuisine filter", () => {
+    const intent = parseGenieIntent("order 10 paneer biryanis for the office");
+    expect(intent.action).toBe("ORDER");
+    expect(intent.quantity).toBe(10);
+    expect(intent.dish_name).toBe("paneer biryani");
+    expect(intent.cuisine).toBeUndefined();
+  });
+
+  it("keeps chicken biryani for two as an order", () => {
+    const intent = parseGenieIntent("chicken biryani for two");
+    expect(intent.action).toBe("ORDER");
+    expect(intent.quantity).toBe(2);
+    expect(intent.dish_name).toBe("chicken biryani");
+  });
+
+  it("treats a checkout review request as an order", () => {
+    expect(parseGenieIntent("Check my order").action).toBe("ORDER");
+    expect(isCheckoutReview("Check my order")).toBe(true);
   });
 
   it("fails closed on an unknown allergy phrase", () => {

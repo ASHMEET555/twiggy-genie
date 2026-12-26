@@ -80,7 +80,7 @@ export const groqModelClient: GenieModelClient = {
       tools: buildTools(input.tools, input.executeTool),
       stopWhen: isStepCount(llmMaxToolSteps()),
       toolCallConcurrency: 1,
-      maxRetries: 0,
+      maxRetries: 2,
       maxOutputTokens: 2048,
       abortSignal: input.abortSignal,
       timeout: llmTurnTimeoutMs(),

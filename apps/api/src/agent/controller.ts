@@ -3,7 +3,12 @@ import { getProfile } from "../auth/service.js";
 import { hashToken } from "../auth/crypto.js";
 import { llmTurnTimeoutMs } from "./config.js";
 import { isCancelConfirmation, isDecline, isFreshApproval } from "./consent.js";
-import { mergeConstraints, parseGenieIntent, type GenieIntent } from "./intent.js";
+import {
+  isCheckoutReview,
+  mergeConstraints,
+  parseGenieIntent,
+  type GenieIntent,
+} from "./intent.js";
 import { callGenieTool, genieMcpToken, withGenieMcp } from "./mcp-session.js";
 import { getGenieModelClient } from "./model.js";
 import { genieSystemPrompt } from "./prompt.js";
@@ -93,6 +98,21 @@ function quoteWithoutCapability(
 
 function cartItemCount(cart: Record<string, unknown> | undefined): number {
   return Array.isArray(cart?.items) ? cart.items.length : 0;
+}
+
+function cartMatchesDish(
+  cart: Record<string, unknown> | undefined,
+  dishName: string,
+): boolean {
+  if (!Array.isArray(cart?.items) || cart.items.length === 0) {
+    return true;
+  }
+  const needle = dishName.toLowerCase();
+  return cart.items.every((item) =>
+    String(asRecord(item).name ?? "")
+      .toLowerCase()
+      .includes(needle),
+  );
 }
 
 function firstCartDishId(
@@ -424,7 +444,8 @@ export async function runChatTurn(input: {
   }
 
   const intent = parseGenieIntent(input.message);
-  const previous = asRecord(conversation.structured_intent_state);
+  const previous =
+    approval.stage === "ORDERED" ? {} : asRecord(conversation.structured_intent_state);
   const constraints = mergeConstraints(
     asRecord(previous.constraints) as CartConstraints,
     intent.constraints,
@@ -459,6 +480,58 @@ export async function runChatTurn(input: {
         input.sink({ event: "cart_updated", data: { cart } });
       }
 
+      if (isCheckoutReview(input.message) && cartItemCount(cart) > 0) {
+        if (cart.valid !== true) {
+          const blockers = Array.isArray(cart.blockers)
+            ? cart.blockers
+                .map((item) => String(asRecord(item).code ?? item))
+                .join(", ")
+            : "the ticket is not valid";
+          await emitAssistant(
+            conversation.id,
+            input.requestId,
+            `This ticket cannot be checked yet: ${blockers}.`,
+            input.sink,
+          );
+          return;
+        }
+        const preview = await previewCartTool(
+          client,
+          mergeConstraints(cartConstraints(cart), constraints),
+        );
+        if (!preview.ok) {
+          const error = asRecord(preview.body.error);
+          await emitAssistant(
+            conversation.id,
+            input.requestId,
+            `I could not prepare a quote: ${String(error.message ?? "the cart is no longer valid")}.`,
+            input.sink,
+          );
+          return;
+        }
+        await persistPreview(
+          conversation.id,
+          input.userId,
+          preview.body,
+          profile.version,
+          input.sink,
+        );
+        await emitAssistant(
+          conversation.id,
+          input.requestId,
+          `Please review the quote for ₹${String(preview.body.total)}. Reply yes if you want me to place this simulated order.`,
+          input.sink,
+        );
+        const dishId = firstCartDishId(cart);
+        if (dishId) {
+          await saveIntentState(
+            conversation.id,
+            { ...previous, intent, constraints },
+            dishId,
+          );
+        }
+        return;
+      }
       if (intent.action === "EDIT" && cartItemCount(cart) === 0) {
         await emitAssistant(
           conversation.id,
@@ -641,37 +714,59 @@ export async function runChatTurn(input: {
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : "The model failed.";
-        input.sink({
-          event: "error",
-          data: {
-            code: "TEMPORARY_FAILURE",
-            message: "The assistant is temporarily unavailable. No order was placed.",
-            retryable: true,
-          },
-        });
-        await emitAssistant(
-          conversation.id,
-          input.requestId,
-          "I could not complete that request. No order was placed.",
-          input.sink,
-        );
         void message;
-        return;
+        if (intent.action !== "ORDER") {
+          input.sink({
+            event: "error",
+            data: {
+              code: "TEMPORARY_FAILURE",
+              message: "The assistant is temporarily unavailable. No order was placed.",
+              retryable: true,
+            },
+          });
+          await emitAssistant(
+            conversation.id,
+            input.requestId,
+            "I could not complete that request. No order was placed.",
+            input.sink,
+          );
+          return;
+        }
       } finally {
         clearTimeout(timer);
+      }
+
+      if (intent.action === "ORDER" && intent.dish_name) {
+        const named = await viewCartTool(client);
+        const namedCart = asRecord(named.body.cart);
+        if (named.ok && !cartMatchesDish(namedCart, intent.dish_name)) {
+          const items = Array.isArray(namedCart.items) ? namedCart.items : [];
+          for (const item of items) {
+            const dishId = asRecord(item).dish_id;
+            if (typeof dishId === "string") {
+              await executeGenieTool(runtime, "add_to_cart", {
+                dish_id: dishId,
+                operation: "remove",
+              });
+            }
+          }
+          runtime.previewed = false;
+          delete runtime.lastPreview;
+          runtime.recommendations = [];
+        }
       }
 
       if (!runtime.previewed && intent.action === "ORDER") {
         if (runtime.recommendations.length === 0) {
           const searchArgs: Record<string, unknown> = { limit: 5 };
-          if (intent.query) {
+          if (intent.dish_name) {
+            searchArgs.query = intent.dish_name;
+            searchArgs.dish_name = intent.dish_name;
+          } else if (intent.query) {
             searchArgs.query = intent.query;
           }
-          if (intent.cuisine) {
+          if (intent.cuisine && !intent.dish_name) {
             searchArgs.cuisine = intent.cuisine;
-          }
-          if (intent.dish_name) {
-            searchArgs.dish_name = intent.dish_name;
           }
           if (intent.restaurant_name) {
             searchArgs.restaurant_name = intent.restaurant_name;
@@ -706,6 +801,20 @@ export async function runChatTurn(input: {
             runtime.lastPreview = preview.body;
             runtime.lastCart = latestCart;
           }
+        }
+        if (
+          !runtime.previewed &&
+          cartItemCount(latestCart) === 0 &&
+          (intent.dish_name || intent.restaurant_name)
+        ) {
+          const target = intent.dish_name ?? intent.restaurant_name ?? "that request";
+          await emitAssistant(
+            conversation.id,
+            input.requestId,
+            `I could not find an open match for ${target} in ${profile.city}. Which other dish or restaurant should I use?`,
+            input.sink,
+          );
+          return;
         }
       }
 

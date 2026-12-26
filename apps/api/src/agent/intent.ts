@@ -74,6 +74,18 @@ function parseQuantity(text: string): number | undefined {
   if (counted?.[1]) {
     return NUMBER_WORDS[counted[1]] ?? Number(counted[1]);
   }
+  const ordered = text.match(
+    /\border\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/,
+  );
+  if (ordered?.[1]) {
+    return NUMBER_WORDS[ordered[1]] ?? Number(ordered[1]);
+  }
+  const forCount = text.match(
+    /\bfor\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/,
+  );
+  if (forCount?.[1]) {
+    return NUMBER_WORDS[forCount[1]] ?? Number(forCount[1]);
+  }
   return undefined;
 }
 
@@ -170,11 +182,30 @@ function parseDiet(text: string): Diet | undefined {
 
 function parseCuisine(text: string): string | undefined {
   for (const cuisine of CUISINES) {
-    if (text.includes(cuisine.toLowerCase())) {
+    const escaped = cuisine
+      .toLowerCase()
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\s+/g, "\\s+");
+    if (new RegExp(`\\b${escaped}s?\\b`).test(text)) {
       return cuisine;
     }
   }
   return normalizeCuisine(text);
+}
+
+function parseDishName(text: string): string | undefined {
+  const patterns: Array<[RegExp, string]> = [
+    [/\bpaneer\s+biryanis?\b/, "paneer biryani"],
+    [/\bchicken\s+biryanis?\b/, "chicken biryani"],
+    [/\begg\s+fried\s+rice\b/, "egg fried rice"],
+    [/\bprawn\s+curry\b/, "prawn curry"],
+  ];
+  for (const [pattern, name] of patterns) {
+    if (pattern.test(text)) {
+      return name;
+    }
+  }
+  return undefined;
 }
 
 function parseRestaurant(text: string): string | undefined {
@@ -189,7 +220,8 @@ export function parseGenieIntent(message: string): GenieIntent {
   const eta = parseEta(text);
   const allergens = parseAllergens(text);
   const diet = parseDiet(text);
-  const cuisine = parseCuisine(text);
+  const dish_name = parseDishName(text);
+  const cuisine = dish_name ? undefined : parseCuisine(text);
   const restaurant_name = parseRestaurant(message);
   const constraints: CartConstraints = {
     ...budget,
@@ -217,7 +249,12 @@ export function parseGenieIntent(message: string): GenieIntent {
   } else if (/\bcancel (my |the )?order\b/.test(text)) {
     action = "CANCEL";
   } else if (
-    (quantity !== undefined || /\b(swap|replace|remove|make it)\b/.test(text)) &&
+    (/\b(swap|replace|remove|make it|change (?:it )?to|quantity|qty)\b/.test(text) ||
+      (quantity !== undefined &&
+        !dish_name &&
+        !cuisine &&
+        !restaurant_name &&
+        !/\b(please|want|get me|bring me)\b/.test(text))) &&
     !/\border\b/.test(text) &&
     !/\bD\d{4}\b/i.test(message)
   ) {
@@ -231,14 +268,27 @@ export function parseGenieIntent(message: string): GenieIntent {
     action = "CLARIFY";
   } else if (/\b(order|get me|i want|bring me|i'll have)\b/.test(text)) {
     action = "ORDER";
+  } else if (
+    /\b(check (my |the )?order|checkout|review (my |the )?order|prepare (a |the )?quote)\b/.test(
+      text,
+    )
+  ) {
+    action = "ORDER";
   } else if (/\b(find|show|search|what|menu)\b/.test(text)) {
     action = "SEARCH";
-  } else if (budget.max_total || min_spice || cuisine || allergens.exclude.length > 0) {
+  } else if (
+    budget.max_total ||
+    min_spice ||
+    cuisine ||
+    dish_name ||
+    allergens.exclude.length > 0
+  ) {
     action = "ORDER";
   }
 
   const intent: GenieIntent = {
     action,
+    ...(dish_name ? { dish_name, query: dish_name } : {}),
     ...(cuisine ? { cuisine, query: cuisine } : {}),
     ...(restaurant_name ? { restaurant_name } : {}),
     ...(quantity ? { quantity } : {}),
@@ -253,6 +303,12 @@ export function parseGenieIntent(message: string): GenieIntent {
   }
 
   return genieIntentSchema.parse(intent);
+}
+
+export function isCheckoutReview(message: string): boolean {
+  return /\b(check (my |the )?order|checkout|review (my |the )?order|prepare (a |the )?quote)\b/.test(
+    message.trim().toLowerCase(),
+  );
 }
 
 export function mergeConstraints(

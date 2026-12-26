@@ -2,7 +2,7 @@
   "client": "@modelcontextprotocol/client 2.6.0",
   "transport": "Streamable HTTP",
   "endpoint": "http://127.0.0.1:3000/mcp",
-  "started_at": "2026-12-26T12:21:44.440Z",
+  "started_at": "2026-12-26T15:38:36.415Z",
   "unauthenticated_status": 401,
   "workflow": {
     "listed": [
@@ -62,25 +62,5 @@
     "stranger_cart_empty": true
   },
   "listed_exact": true,
-  "inspector_cli": {
-    "version": "@modelcontextprotocol/inspector CLI",
-    "tools_list_count": 8,
-    "unsafe_add_code": "ALLERGEN_CONFLICT",
-    "add_total": 272,
-    "set_quantity_2_total": 544,
-    "replace_dish": "D0001",
-    "replace_quantity": 2,
-    "replace_total": 686,
-    "stale_confirmation_code": "CONFIRMATION_STALE",
-    "placed_status": "PLACED",
-    "duplicate_same_order": true,
-    "tracked_status": "PLACED",
-    "cancelled_status": "CANCELLED",
-    "high_value_total": 2860,
-    "high_value_missing_flags": "BUDGET_OVERRIDE_REQUIRED",
-    "high_value_budget_only": "HIGH_TOTAL_CONFIRMATION_REQUIRED",
-    "high_value_placed_status": "PLACED",
-    "tokens_and_confirmation_ids_omitted": true
-  },
-  "finished_at": "2026-12-26T12:21:45.401Z"
+  "finished_at": "2026-12-26T15:38:42.027Z"
 }
