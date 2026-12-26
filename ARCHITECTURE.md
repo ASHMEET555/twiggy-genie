@@ -2,7 +2,7 @@
 
 **Revision:** v0.1 (proposed) · 26 December 2026  
 **Companion:** [plan.md](plan.md) — problem analysis, actual dataset findings, research references, and phased implementation.  
-**Status:** target architecture. Phases 1–8 exist: catalogue schema/profiler, Postgres seed, auth/profile, eval token, policy, search, menu, cart, checkout, the order simulator, authenticated Streamable HTTP `/mcp` with the eight required tools, and the Genie `/api/chat` agent. The web UI and deploy are not implemented. Exact organizer-mandated endpoints/tool names are marked **REQUIRED**; Phase 7 froze the MCP contracts in `packages/contracts`.
+**Status:** implemented local system. One Node HTTP API owns auth, catalogue, cart, checkout, `/mcp`, and `/api/chat`. The React/Vite UI talks only to those contracts. A real eval run on 26 December 2026 passed 43/43. Deploy files exist; no live URL is recorded. Exact organizer-mandated endpoints/tool names are marked **REQUIRED**; Phase 7 froze the MCP contracts in `packages/contracts`.
 
 ## 1. Architecture goals and invariants
 
@@ -23,7 +23,7 @@ Build a small but credible commerce backend, remote MCP interface, and browser-h
 flowchart LR
   U[Genie user browser]
   E[External MCP host / Inspector]
-  subgraph App["One persistent Node service (Express + TypeScript)"]
+  subgraph App["One persistent Node service (HTTP + TypeScript)"]
     WEB[React/Vite static UI]
     AUTH[Session / bearer auth + rate limits]
     REST["Commerce REST /api/*"]
@@ -690,6 +690,29 @@ All ADRs except organizer requirements remain proposals until Phase 1 review. If
 - A fresh later-turn `yes` or `/api/chat/approve` nonce advances budget/high-total stages. Previous yes turns do not count twice.
 - If an order request is specific enough and search returns an eligible dish, the controller can add that grounded dish and preview when the model stops after search.
 - Deterministic tests inject a scripted model adapter. Real-model evidence is `pnpm smoke:genie`.
+
+### Phase 9 implementation notes
+
+- `apps/web` is a React + Vite client using the cream/ivory/terracotta/Atlassian-blue token set. Local `pnpm dev` serves it on `WEB_ORIGIN` and proxies `/api` to the Node API.
+- Cookie CSRF accepts `APP_ORIGIN` or `WEB_ORIGIN`. The HttpOnly `twiggy_session` cookie stays on the API; the browser never stores bearer tokens.
+- The UI streams `/api/chat` and `/api/chat/approve`, lists conversations, and renders recommendation cards, tool traces, the live cart, checkout approval, profile, and REST-polled order tracking.
+- `GET /api/conversations` returns the signed-in user's recent conversations for the history panel.
+- Signed-out `/` is a landing page. Signed-in navigation includes Chat, Discover, Orders, Profile, Connect, and Evals.
+- The ticket shows a Safety Passport and ETA breakdown (`prep + travel`). Discover search falls back to nearby safe dishes when there is no exact match.
+
+### Phase 9 follow-on notes
+
+- Discover shows explorer cards, a full-menu popup, and a live ticket so a signed-in user can add, edit, preview, and confirm without returning to chat.
+- Landing, voice input, Safety Passport, and the evals page use the same cookie session and commerce APIs as chat.
+
+### Eval and deploy notes
+
+- `pnpm evals` runs `data/twiggy_genie_v1/intents.json` plus `evals/extra-cases.json` through `POST /api/eval/token` and `/api/chat`.
+- Named-dish requests search by dish name. If the catalogue has no open exact match, Genie asks for another dish and does not fabricate a quote.
+- `GET /api/evals/latest` serves the last real report from the repository `reports/` directory.
+- `vercel.json` publishes the Vite UI and sends `/api`, `/health`, and `/mcp` to `api/index.ts`. Production cookie CSRF and MCP host checks also accept the Vercel deployment origins.
+- `Dockerfile` builds the web app and starts the API with `SERVE_WEB=true`. `netlify.toml` publishes the static UI only.
+- `.github/workflows/ci.yml` runs typecheck, lint, format, and tests against Postgres 16.
 
 ### Phase 5–7 audit notes
 

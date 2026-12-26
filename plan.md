@@ -2,7 +2,7 @@
 
 **Track:** India AI Open · Round 2 · AI Engineer (Build)  
 **Planning date:** 26 December 2026  
-**Status:** Phases 1–8 complete locally; Phases 9–12 have not started  
+**Status:** Local app, evals, Playwright, Vercel/Docker config, and GitHub CI are in place. No live URL is recorded yet.  
 **Companion:** [ARCHITECTURE.md](ARCHITECTURE.md) (technical design, contracts, data model, and failure handling)  
 **Original planning draft:** [docs/plan-original.md](docs/plan-original.md)
 
@@ -10,25 +10,25 @@ This is the working plan. Progress is tracked here, in [README.md](README.md), a
 
 ## Progress tracker
 
-| Area                                           | Status  | Where it is tracked                                  |
-| ---------------------------------------------- | ------- | ---------------------------------------------------- |
-| Public repo, starting files, local environment | done    | README setup, `.env.example`, this plan              |
-| Required contract names frozen as identifiers  | done    | README + `packages/contracts`                        |
-| Dataset copied unchanged with checksums        | done    | `data/twiggy_genie_v1/`                              |
-| Phase 1 — data profiler                        | done    | `reports/`, `pnpm data:profile`                      |
-| Phase 2 — schema and seed                      | done    | `packages/db`, `pnpm db:migrate`, `pnpm db:seed`     |
-| Phase 3 — auth, profile, eval token            | done    | README test logins, `POST /api/eval/token`           |
-| Phase 4 — policy, search, menu                 | done    | GET `/api/restaurants`, GET menu, `packages/core`    |
-| Phase 5 — cart                                 | done    | REST `/api/cart`, shared cart service                |
-| Phase 6 — checkout and lifecycle               | done    | REST preview/place/track/cancel                      |
-| Phase 7 — MCP `/mcp` and eight tools           | done    | `/mcp`, eight tools, `reports/mcp-phase7.json`       |
-| Phase 5–7 audit and hardening                  | done    | `docs/context.md`, `reports/mcp-phase5-7-audit.json` |
-| Phase 8 — Genie agent                          | done    | `/api/chat`, `reports/genie-phase8-smoke.json`       |
-| Phase 9 — web app                              | pending | README feature status                                |
-| Phase 10 — evals                               | pending | README eval results                                  |
-| Phase 11 — deploy and CI                       | pending | README live URLs                                     |
-| Phase 12 — submission docs                     | pending | README + ARCHITECTURE.md                             |
-| Bonus                                          | pending | README feature status                                |
+| Area                                           | Status      | Where it is tracked                                                                  |
+| ---------------------------------------------- | ----------- | ------------------------------------------------------------------------------------ |
+| Public repo, starting files, local environment | done        | README setup, `.env.example`, this plan                                              |
+| Required contract names frozen as identifiers  | done        | README + `packages/contracts`                                                        |
+| Dataset copied unchanged with checksums        | done        | `data/twiggy_genie_v1/`                                                              |
+| Phase 1 — data profiler                        | done        | `reports/`, `pnpm data:profile`                                                      |
+| Phase 2 — schema and seed                      | done        | `packages/db`, `pnpm db:migrate`, `pnpm db:seed`                                     |
+| Phase 3 — auth, profile, eval token            | done        | README test logins, `POST /api/eval/token`                                           |
+| Phase 4 — policy, search, menu                 | done        | GET `/api/restaurants`, GET menu, `packages/core`                                    |
+| Phase 5 — cart                                 | done        | REST `/api/cart`, shared cart service                                                |
+| Phase 6 — checkout and lifecycle               | done        | REST preview/place/track/cancel                                                      |
+| Phase 7 — MCP `/mcp` and eight tools           | done        | `/mcp`, eight tools, `reports/mcp-phase7.json`                                       |
+| Phase 5–7 audit and hardening                  | done        | `docs/context.md`, `reports/mcp-phase5-7-audit.json`                                 |
+| Phase 8 — Genie agent                          | done        | `/api/chat`, `reports/genie-phase8-smoke.json`                                       |
+| Phase 9 — web app                              | done        | `apps/web`, README feature status                                                    |
+| Phase 10 — evals                               | done        | `pnpm evals`, `reports/evals-latest.json`                                            |
+| Phase 11 — deploy and CI                       | config done | `vercel.json`, `api/index.ts`, `Dockerfile`, `.github/workflows/ci.yml`; no live URL |
+| Phase 12 — submission docs                     | done        | README, ARCHITECTURE, THIRD_PARTY_NOTICES                                            |
+| Bonus                                          | done        | landing, Discover cart, voice, Safety Passport, evals UI                             |
 
 Update this table only with real status. Do not mark a phase done from a placeholder.
 

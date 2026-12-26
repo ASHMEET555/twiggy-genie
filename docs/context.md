@@ -7,7 +7,8 @@ Share this single file with a reviewer. It records the actual codebase, what was
 **Public GitHub:** https://github.com/ASHMEET555/twiggy-genie  
 **Branch:** `main`  
 **GitHub `main` HEAD before this work:** `3f1ceac` (Phases 1–6)  
-**Phase 7 + Phase 5–7 audit + Phase 8:** implemented locally and waiting for review. Do not treat this as pushed.
+**Phase 7 + Phase 5–7 audit + Phase 8:** pushed on `main` as `71fe4aa`.  
+**Phase 9–12:** web UI, evals, Vercel/CI config, and submission docs are ready to push. A live URL is recorded only after deploy.
 
 ---
 
@@ -162,10 +163,10 @@ Deterministic Phase 8 tests use a scripted model adapter and still call real MCP
 
 ## 7. What still is not implemented
 
-- Genie web UI
 - order-event SSE
 - eval runner and published eval numbers
 - deploy / live URL
+- checked-in Playwright CI suite
 
 ---
 
@@ -183,7 +184,7 @@ Deterministic Phase 8 tests use a scripted model adapter and still call real MCP
 - Chat rate limits are in-process. Groq on-demand TPM is 8000 and can 429 under burst.
 - Deterministic tests use a scripted model. Real-model coverage so far is the Phase 8 smoke, not the 40-intent eval.
 - No eval numbers or live URL.
-- This work is local and waiting for review. It has not been committed or pushed.
+- Phase 9 UI was verified locally in a browser. It has not been committed or pushed.
 
 ---
 
@@ -232,8 +233,23 @@ With `GROQ_API_KEY` set:
 
 ```bash
 pnpm smoke:genie
+pnpm evals
+pnpm test:e2e
 ```
 
-## 11. Next unimplemented phase
+## 11. Deploy
 
-Phase 9: Genie web experience. Stop here for review before starting Phase 9.
+Vercel, Docker, and GitHub CI files are in the repo. A live deployment URL is still missing until the Vercel project is created and the hosted database is migrated. Local evals passed 43/43 on 26 December 2026.
+
+## 12. Phase 9 web UI
+
+`pnpm dev` starts the API and the Vite app. Local browser verification used the demo login:
+
+1. Log in at `http://localhost:5173`.
+2. Send “Order something spicy under ₹300, vegetarian, no peanuts”.
+3. Genie searched, added Kadai Paneer (Combo) at ₹184, and showed a quote.
+4. Cart edit removed that dish and added Mysore Masala Dosa (Regular) at ₹272 / 19 min.
+5. Preview produced a ₹272 quote. Confirm placed one simulated order.
+6. Tracking moved from Placed to Accepted, then Cancel succeeded.
+
+The production JS bundle did not contain `GROQ_API_KEY`, Groq keys, or confirmation IDs.

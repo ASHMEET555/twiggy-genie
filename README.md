@@ -2,11 +2,12 @@
 
 Safe conversational food ordering over MCP. The language model interprets the request; the commerce service decides what may happen.
 
-**Status:** Phases 1–8 complete locally. Catalogue seed, auth, profile, eval token, policy, search, menu, cart, checkout, the order simulator, authenticated Streamable HTTP `/mcp`, and the Genie `/api/chat` agent work locally. The web UI, evals, and deploy are not implemented yet.
+**Status:** The catalogue, auth, MCP server, Genie agent, and web UI work locally. A real eval run on 26 December 2026 passed 43/43 cases (`openai/gpt-oss-120b`). Vercel, Docker, and GitHub CI files are in the repo. There is no published live URL yet.
 
 Challenge brief: [docs/BRIEF.md](docs/BRIEF.md)  
 Working plan: [plan.md](plan.md)  
-Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
+Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)  
+Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ## Required contract (do not rename)
 
@@ -64,7 +65,7 @@ On Windows PowerShell, copy the env file with `Copy-Item .env.example .env`.
 
 `pnpm db:migrate` applies SQL migrations from `packages/db/migrations`. `pnpm db:seed` upserts the canonical JSON catalogue, preserves `R`/`D` IDs and `is_open`, stores raw descriptions separately from safe display text, and writes city centroids from catalogue means. Re-running seed does not create users or orders.
 
-The current `pnpm dev` process starts the API on `PORT` (default 3000) with:
+`pnpm dev` starts the API on `PORT` (default 3000) and the Vite UI on `http://localhost:5173`. Cookie writes from the Vite origin are allowed through `WEB_ORIGIN`. The API process still exposes:
 
 - `GET /health/live` — process is up
 - `GET /health/ready` — database migrated and seeded (`120` restaurants, `3000` dishes, `6` city centroids)
@@ -81,9 +82,19 @@ Cart routes: `GET /api/cart`, `POST /api/cart/items`, `POST /api/cart/reset`.
 
 Order routes: `POST /api/orders/preview`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:order_id`, `GET /api/orders/:order_id/events`, `POST /api/orders/:order_id/cancel`.
 
-Chat routes: `POST /api/chat`, `POST /api/chat/approve`, `GET /api/conversations/:id`.
+Chat routes: `POST /api/chat`, `POST /api/chat/approve`, `GET /api/conversations`, `GET /api/conversations/:id`.
 
-MCP is available at `http://127.0.0.1:3000/mcp`. Genie chat is available at `POST /api/chat`. Eval commands will be added in a later phase.
+Open `http://127.0.0.1:5173` after `pnpm db:seed-demo` and `pnpm dev`. Signed-out visitors see the landing page. Log in with the sandbox demo account to chat, discover dishes, edit the live cart, preview, confirm, and track the simulated order.
+
+MCP is available at `http://127.0.0.1:3000/mcp`. Genie chat is available at `POST /api/chat`.
+
+```bash
+pnpm evals
+pnpm test:e2e
+pnpm smoke:genie
+```
+
+`pnpm evals` runs the 40 official intents plus three adversarial cases against a live API and writes `reports/evals-latest.json`. `pnpm test:e2e` runs the Playwright ordering flow.
 
 ### MCP connection
 
@@ -164,6 +175,7 @@ Copy [`.env.example`](.env.example) to `.env`. Never commit `.env`.
 | `PORT`                                                   | HTTP port                                                                  |
 | `DATABASE_URL`                                           | local Postgres URL matching `compose.yaml`                                 |
 | `APP_ORIGIN`                                             | public/browser origin                                                      |
+| `WEB_ORIGIN`                                             | Vite dev origin allowed for cookie CSRF checks                             |
 | `MCP_INTERNAL_URL`                                       | same-process MCP URL for Genie                                             |
 | `MCP_ALLOWED_ORIGINS` / `MCP_ALLOWED_HOSTS`              | MCP Host/Origin allowlist; `APP_ORIGIN` hostname is included automatically |
 | `MCP_RATE_LIMIT_PER_MIN` / `MCP_USER_RATE_LIMIT_PER_MIN` | MCP request caps per IP and per authenticated user                         |
@@ -179,6 +191,8 @@ Copy [`.env.example`](.env.example) to `.env`. Never commit `.env`.
 | `SIMULATOR_*_SECONDS`                                    | accelerated order-status timings                                           |
 | `LLM_PROVIDER` / `LLM_MODEL` / `GROQ_API_KEY`            | Groq Genie model config; required for real chat                            |
 | `LLM_MAX_TOOL_STEPS` / `LLM_TURN_TIMEOUT_MS`             | bounded tool loop and per-turn timeout                                     |
+| `SERVE_WEB`                                              | set `true` to serve `apps/web/dist` from the API process                   |
+| `EVAL_BASE_URL`                                          | eval runner target, default `http://127.0.0.1:3000`                        |
 | `LOG_LEVEL`                                              | structured log level                                                       |
 
 ## Test logins
@@ -200,22 +214,58 @@ Each successful call returns a new `{"token":"..."}` for a fresh isolated eval u
 
 ## Feature status
 
-| ID    | Feature                                                      | Status                           |
-| ----- | ------------------------------------------------------------ | -------------------------------- |
-| M1    | Auth and profile                                             | done                             |
-| M2    | Commerce API, filters, ETA, lifecycle, closed restaurants    | REST and MCP done                |
-| M3    | MCP server, eight tools, confirmation id                     | done                             |
-| M4    | Genie agent, multi-turn, clarification, confirm before order | done locally                     |
-| M5    | Guardrails in code                                           | REST, MCP, and Genie controller  |
-| M6    | Eval script and published results                            | pending                          |
-| G1    | Streaming replies and tool-call trace                        | `/api/chat` SSE done; UI pending |
-| G2    | Preference memory                                            | pending                          |
-| G3    | Live order tracking                                          | REST polling done; UI pending    |
-| Bonus | Voice, Hinglish, group orders, time/weather suggestions      | pending                          |
+| ID    | Feature                                                      | Status                          |
+| ----- | ------------------------------------------------------------ | ------------------------------- |
+| M1    | Auth and profile                                             | done                            |
+| M2    | Commerce API, filters, ETA, lifecycle, closed restaurants    | REST and MCP done               |
+| M3    | MCP server, eight tools, confirmation id                     | done                            |
+| M4    | Genie agent, multi-turn, clarification, confirm before order | done locally                    |
+| M5    | Guardrails in code                                           | REST, MCP, and Genie controller |
+| M6    | Eval script and published results                            | done locally                    |
+| G1    | Streaming replies and tool-call trace                        | `/api/chat` SSE and web UI done |
+| G2    | Preference memory                                            | profile diet, allergens, budget |
+| G3    | Live order tracking                                          | REST polling and web UI done    |
+| Bonus | Landing, discovery, voice input, Safety Passport, evals UI   | done locally                    |
+| Bonus | Group orders, time/weather suggestions                       | not implemented                 |
 
 ## Eval results
 
-No eval run has been executed. This section will record model, date, commit, task success, constraint violations, tool calls, latency, and cost from a real runner. Numbers will not be invented.
+Real runner output, not an estimate:
+
+| Field  | Value                                                  |
+| ------ | ------------------------------------------------------ |
+| Model  | `openai/gpt-oss-120b`                                  |
+| When   | `2026-12-26T15:37:01.461Z`                             |
+| Cases  | 43 (40 official intents + X01–X03)                     |
+| Passed | 43                                                     |
+| Failed | 0                                                      |
+| Report | [reports/evals-latest.json](reports/evals-latest.json) |
+
+Official intents 5, 15, and 29 have no open exact catalogue match (Pune paneer biryani; Delhi/Pune chicken biryani). Those cases passed as no-match limitations: Genie did not invent a quote or place an order. The high-total guard is separately exercised by MCP fixture D0407 × 10 = ₹2,860.
+
+## Attribution and originality
+
+This repository keeps one backend, one database, one MCP server, and one Genie agent. The web UI, Discover cart, Safety Passport, eval runner, and MCP tools are implemented against this repository's APIs. Package licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Deploy
+
+Vercel hosts the Vite UI and the Node API together:
+
+1. Create a Vercel project from this GitHub repo. Leave the root directory as `.`.
+2. Attach a hosted PostgreSQL database and set `DATABASE_URL`.
+3. Set `GROQ_API_KEY`, `APP_ENCRYPTION_KEY`, `APP_ORIGIN`, and `WEB_ORIGIN` to the Vercel HTTPS origin.
+4. Set `NODE_ENV=production`, `TRUST_PROXY=true`, and `ENABLE_EVAL_TOKEN=true` if judges need `POST /api/eval/token`.
+5. After the first deploy, run `pnpm db:migrate`, `pnpm db:seed`, and `pnpm db:seed-demo` against that database.
+
+`vercel.json` builds `apps/web`, serves the SPA, and routes `/api`, `/health`, and `/mcp` to `api/index.ts`. Chat needs a Vercel plan that allows the 60s function duration.
+
+Other hosts:
+
+- API + UI: `Dockerfile` builds the web app and starts the API with `SERVE_WEB=true`.
+- Static UI only: `netlify.toml` publishes `apps/web/dist`. The Node API, Postgres, MCP, and Groq calls still need a host that can run the API process.
+- GitHub Actions runs typecheck, lint, format, and tests on push and pull request.
+
+There is no live deployment URL recorded yet.
 
 ## AI usage log
 
@@ -231,15 +281,22 @@ No eval run has been executed. This section will record model, date, commit, tas
 | 2026-12-26 | Cursor agent (Composer) | Implemented Phase 7: authenticated Streamable HTTP `/mcp`, eight typed tools on shared commerce services, protocol/security tests, Inspector CLI                           | `pnpm test` 81/81; official MCP client and Inspector 2.21.0 listed all eight tools; live search → menu → cart → preview → place → track → cancel; unsafe add `ALLERGEN_CONFLICT`; stale confirmation rejected               |
 | 2026-12-26 | Cursor agent (Composer) | Audited and hardened Phases 5–7: idempotent cart retries, Host allowlist, Inspector error schemas, proxy-aware limits, 2000 vs 2001 checkout, profiler LF/Prettier reports | `pnpm test` 90/90; `format:check` stayed clean after `data:profile`; official MCP client and Inspector CLI completed unsafe add, multi-turn edits, stale confirmation, high-value flags, duplicate place, track, and cancel |
 | 2026-12-26 | Cursor agent (Composer) | Implemented Phase 8: Genie `/api/chat` SSE, MCP-client tool loop, conversational approval controller, and real Groq smoke                                                  | `pnpm test` 109/109; real `openai/gpt-oss-120b` smoke previewed ₹272 with no order before yes and one order after yes                                                                                                       |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 9: React/Vite Genie UI with cookie auth, streaming chat, live cart, checkout approval, profile, and order tracking                                       | `pnpm typecheck`, `lint`, `test` 109/109, and `format:check` passed; browser login → chat → cart edit → preview ₹272 → confirm → track Accepted → cancel; production bundle had no API secrets                              |
+| 2026-12-26 | Cursor agent (Composer) | Completed Phase 9 UI: landing, Discover explorer, menu popup, Discover cart checkout, voice, Safety Passport, evals page, Playwright                                       | `pnpm typecheck`, `lint`, `format:check`, `pnpm test` 112/112, Playwright 1/1, production build, live MCP verify, Genie smoke preview ₹272 / one order after yes                                                            |
+| 2026-12-26 | Cursor agent (Composer) | Completed Phase 10 eval runner and published results                                                                                                                       | `pnpm evals` 43/43 at 2026-12-26T15:37:01.461Z                                                                                                                                                                              |
+| 2026-12-26 | Cursor agent (Composer) | Completed Phase 11 deploy config: Vercel function routing, Docker, GitHub CI                                                                                               | Local typecheck/lint after Vercel origin and MCP host updates                                                                                                                                                               |
+| 2026-12-26 | Cursor agent (Composer) | Completed Phase 12 submission docs                                                                                                                                         | README, ARCHITECTURE, plan, PROGRESS, THIRD_PARTY_NOTICES                                                                                                                                                                   |
 
 ## Known limitations
 
 - This is a simulator: no payments, restaurant dispatch, or real delivery.
-- The Genie web UI is not implemented yet. Chat currently uses the `/api/chat` SSE API.
+- Local UI uses Vite. Production can serve `apps/web/dist` from the API when `SERVE_WEB=true`. Vercel serves the same UI and routes API/MCP through `api/index.ts`. Netlify hosts only the static UI.
+- Playwright covers the local ordering path. GitHub Actions runs typecheck, lint, format, and tests.
+- Official intents 5, 15, and 29 cannot be fulfilled from the catalogue. The runner records a no-match limitation rather than a fabricated quote.
+- Adversarial case X01 passed with diet/allergen checks after the model turn failed closed and placed no order.
 - Phase 1 spike tool `spike_ping` is throwaway evidence only and is not exposed by the API.
 - `/mcp` uses static bearer tokens, not full OAuth. External clients receive confirmation IDs; the server verifies possession and binding, but cannot prove a human in another app actually approved.
 - `confirm_high_total` and `confirm_budget_override` are client assertions. Genie sets them only after the server-side approval controller sees a fresh user yes.
-- Order tracking currently uses REST polling. SSE is reserved for a later UI phase.
+- Order tracking currently uses REST polling.
 - Rate limits are in-process. Set `TRUST_PROXY=true` only behind a trusted reverse proxy.
-- Phases 2–7 were validated on local Docker Postgres. There is no separate staging deploy yet.
-- Eval results and a live URL are not available yet.
+- There is no live deployment URL yet.

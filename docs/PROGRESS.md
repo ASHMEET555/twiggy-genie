@@ -19,23 +19,26 @@ Do not rename:
 
 ## Current snapshot — 26 December 2026
 
-| Item                                               | Status      |
-| -------------------------------------------------- | ----------- |
-| Public GitHub repo                                 | ready       |
-| Starting workspace and local env files             | ready       |
-| Dataset copied to `data/twiggy_genie_v1/`          | ready       |
-| Required contract names tracked in code and README | ready       |
-| Phase 1 — profiler, integrity, dependency spike    | done        |
-| Phase 2 — schema, migrations, catalogue seed       | done        |
-| Phase 3 — auth, profile, eval token                | done        |
-| Phase 4 — policy, search, menu                     | done        |
-| Phase 5 — cart                                     | done        |
-| Phase 6 — checkout and lifecycle                   | done        |
-| Phase 7 — MCP `/mcp` and eight tools               | done        |
-| Phase 5–7 audit and hardening                      | done        |
-| Phase 8 — Genie agent                              | done        |
-| Phases 9–12                                        | not started |
-| Bonus                                              | not started |
+| Item                                               | Status                        |
+| -------------------------------------------------- | ----------------------------- |
+| Public GitHub repo                                 | ready                         |
+| Starting workspace and local env files             | ready                         |
+| Dataset copied to `data/twiggy_genie_v1/`          | ready                         |
+| Required contract names tracked in code and README | ready                         |
+| Phase 1 — profiler, integrity, dependency spike    | done                          |
+| Phase 2 — schema, migrations, catalogue seed       | done                          |
+| Phase 3 — auth, profile, eval token                | done                          |
+| Phase 4 — policy, search, menu                     | done                          |
+| Phase 5 — cart                                     | done                          |
+| Phase 6 — checkout and lifecycle                   | done                          |
+| Phase 7 — MCP `/mcp` and eight tools               | done                          |
+| Phase 5–7 audit and hardening                      | done                          |
+| Phase 8 — Genie agent                              | done                          |
+| Phase 9 — Genie web UI                             | done                          |
+| Phase 10 — evals                                   | done                          |
+| Phase 11 — deploy and CI                           | config done; live URL pending |
+| Phase 12 — submission docs                         | done                          |
+| Bonus — landing, Discover cart, voice, passport    | done                          |
 
 ## Update rule
 
