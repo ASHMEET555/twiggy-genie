@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { REQUIRED_EVAL_TOKEN_PATH, REQUIRED_MCP_PATH } from "@twiggy/contracts";
 import { checkDatabaseReady } from "@twiggy/db";
 import { appOrigin, evalTokenEnabled } from "./auth/config.js";
+import { getMenu, searchRestaurants } from "./commerce/catalogue.js";
 import {
   clientIp,
   clearSessionCookieHeader,
@@ -22,8 +23,8 @@ import {
   signup,
 } from "./auth/service.js";
 
-function pathOf(url: string | undefined): string {
-  return new URL(url ?? "/", "http://localhost").pathname;
+function requestUrl(url: string | undefined): URL {
+  return new URL(url ?? "/", "http://localhost");
 }
 
 function csrfOk(req: import("node:http").IncomingMessage, auth: AuthUser): boolean {
@@ -76,7 +77,8 @@ async function route(
   res: import("node:http").ServerResponse,
 ): Promise<void> {
   const method = req.method ?? "GET";
-  const path = pathOf(req.url);
+  const parsedUrl = requestUrl(req.url);
+  const path = parsedUrl.pathname;
 
   if (method === "GET" && path === "/health/live") {
     sendJson(res, 200, { ok: true, service: "twiggy-genie" });
@@ -233,6 +235,28 @@ async function route(
       sendJson(res, updated.status, updated.body);
       return;
     }
+  }
+
+  if (method === "GET" && path === "/api/restaurants") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    const result = await searchRestaurants(auth.userId, parsedUrl.searchParams);
+    sendJson(res, result.status, result.body);
+    return;
+  }
+
+  const menuMatch = path.match(/^\/api\/restaurants\/([^/]+)\/menu$/);
+  if (method === "GET" && menuMatch) {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    const restaurantId = decodeURIComponent(menuMatch[1] ?? "");
+    const result = await getMenu(auth.userId, restaurantId, parsedUrl.searchParams);
+    sendJson(res, result.status, result.body);
+    return;
   }
 
   if (path === REQUIRED_MCP_PATH) {

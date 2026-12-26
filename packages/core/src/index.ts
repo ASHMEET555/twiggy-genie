@@ -21,3 +21,26 @@ export {
   safeRestaurantDescription,
   toSafeRestaurantView,
 } from "./isolation.js";
+export {
+  compareRankedDishes,
+  dishEligibleForProfile,
+  intersectDiet,
+  lineTotal,
+  priceAllowed,
+  proposedOrderTotal,
+  queryTokensMatch,
+  rangesContradict,
+  restaurantOrderable,
+  SIMULATOR_FEES_INR,
+  spiceAllowed,
+  textMatches,
+  totalAllowed,
+  unionAllergens,
+  type BudgetState,
+  type PolicyDish,
+  type PolicyProfile,
+  type PolicyRestaurant,
+  type PriceComparator,
+  type SearchFilters,
+} from "./policy.js";
+export { CUISINES, normalizeCuisine, type Cuisine } from "./cuisine.js";
