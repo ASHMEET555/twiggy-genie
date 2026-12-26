@@ -2,7 +2,7 @@
 
 **Track:** India AI Open · Round 2 · AI Engineer (Build)  
 **Planning date:** 26 December 2026  
-**Status:** starting files and local environment are in place; application phases have not started  
+**Status:** Phase 1 complete; Phases 2–12 have not started  
 **Companion:** [ARCHITECTURE.md](ARCHITECTURE.md) (technical design, contracts, data model, and failure handling)  
 **Original planning draft:** [docs/plan-original.md](docs/plan-original.md)
 
@@ -15,7 +15,7 @@ This is the working plan. Progress is tracked here, in [README.md](README.md), a
 | Public repo, starting files, local environment | done    | README setup, `.env.example`, this plan |
 | Required contract names frozen as identifiers  | done    | README + `packages/contracts`           |
 | Dataset copied unchanged with checksums        | done    | `data/twiggy_genie_v1/`                 |
-| Phase 1 — data profiler                        | pending | `reports/`                              |
+| Phase 1 — data profiler                        | done    | `reports/`, `pnpm data:profile`         |
 | Phase 2 — schema and seed                      | pending | `packages/db`                           |
 | Phase 3 — auth, profile, eval token            | pending | README test logins                      |
 | Phase 4 — policy, search, menu                 | pending | ARCHITECTURE.md                         |

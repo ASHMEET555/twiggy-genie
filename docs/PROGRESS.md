@@ -25,7 +25,8 @@ Do not rename:
 | Starting workspace and local env files             | ready       |
 | Dataset copied to `data/twiggy_genie_v1/`          | ready       |
 | Required contract names tracked in code and README | ready       |
-| Phases 1–12                                        | not started |
+| Phase 1 — profiler, integrity, dependency spike    | done        |
+| Phases 2–12                                        | not started |
 | Bonus                                              | not started |
 
 ## Update rule

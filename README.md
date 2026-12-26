@@ -2,7 +2,7 @@
 
 Safe conversational food ordering over MCP. The language model interprets the request; the commerce service decides what may happen.
 
-**Status:** starting workspace only. Commerce, MCP tools, Genie chat, evals, and deploy are not implemented yet.
+**Status:** Phase 1 complete. Catalogue integrity, profiler reports, and the MCP/AI dependency spike are in place. Commerce, MCP tools, Genie chat, evals, and deploy are not implemented yet.
 
 Challenge brief: [docs/BRIEF.md](docs/BRIEF.md)  
 Working plan: [plan.md](plan.md)  
@@ -52,6 +52,8 @@ cp .env.example .env
 docker compose up -d db
 pnpm typecheck
 pnpm test
+pnpm data:profile
+pnpm spike:mcp
 pnpm dev
 ```
 
@@ -61,6 +63,8 @@ The current `pnpm dev` process only starts a placeholder API on `PORT` (default 
 
 - `GET /health/live` — process is up
 - `GET /health/ready` — process is up; database readiness is not wired yet
+
+`pnpm data:profile` validates the catalogue and writes `reports/data-profile.json` plus `reports/data-profile.md`. `pnpm spike:mcp` runs a throwaway MCP transport check; it is not the judge `/mcp` server.
 
 Database migrate/seed, MCP Inspector, and eval commands will be added in later phases. Do not treat this placeholder as a working commerce or MCP server.
 
@@ -78,7 +82,7 @@ SHA-256 of canonical JSON:
 | `dishes.json`      | `c83e1dea36bc499cc46e5b01205694a7c3315d16720ab6caea08b3ed15b15c23` |
 | `intents.json`     | `9135aee90a94cc974c912253203610d96d07e3c94f9afa4b1b42bd012df0a2bc` |
 
-Keep restaurant IDs `R001`–`R120` and dish IDs `D0001`–`D3000`.
+Keep restaurant IDs `R001`–`R120` and dish IDs `D0001`–`D3000`. Integrity policy: [data/INTEGRITY.md](data/INTEGRITY.md). Latest profiler result: [reports/data-profile.md](reports/data-profile.md).
 
 ## Environment
 
@@ -126,13 +130,15 @@ No eval run has been executed. This section will record model, date, commit, tas
 
 ## AI usage log
 
-| Date       | Tool / model            | Work                                                                                                                      | Human verification                                                           |
-| ---------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| 2026-12-26 | Cursor agent            | Dataset reconnaissance, research, original plan and architecture draft                                                    | User reviewed planning docs before implementation                            |
-| 2026-12-26 | Cursor agent (Composer) | Rewrote working plan without process gates; added starting workspace, `.env.example`, dataset copy, and progress tracking | Local `pnpm install`, `typecheck`, `test`, `lint`, and `format:check` passed |
+| Date       | Tool / model            | Work                                                                                                                                                 | Human verification                                                                                                                                          |
+| ---------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | Cursor agent            | Dataset reconnaissance, research, original plan and architecture draft                                                                               | User reviewed planning docs before implementation                                                                                                           |
+| 2026-12-26 | Cursor agent (Composer) | Rewrote working plan without process gates; added starting workspace, `.env.example`, dataset copy, and progress tracking                            | Local `pnpm install`, `typecheck`, `test`, `lint`, and `format:check` passed                                                                                |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 1: catalogue schema freeze, aliases, description isolation, deterministic profiler, MCP v2 transport spike, AI SDK provider import | `pnpm data:profile` exited 0 with 120/3000/40 and CSV parity; `pnpm spike:mcp` listed and called `spike_ping` in modern and legacy modes; `pnpm test` 10/10 |
 
 ## Known limitations
 
 - This is a simulator: no payments, restaurant dispatch, or real delivery.
 - The current server is a health placeholder, not Twiggy commerce or MCP.
+- Phase 1 spike tool `spike_ping` is throwaway evidence only and is not exposed by the placeholder API.
 - Test logins, eval results, and a live URL are not available yet.
