@@ -2,7 +2,7 @@
 
 Safe conversational food ordering over MCP. The language model interprets the request; the commerce service decides what may happen.
 
-**Status:** Phases 1–3 complete. Catalogue seed, auth, profile, and `POST /api/eval/token` work locally. Commerce search/cart/checkout, MCP tools, Genie chat, evals, and deploy are not implemented yet.
+**Status:** Phases 1–4 complete. Catalogue seed, auth, profile, eval token, policy, search, and menu work. Cart/checkout, MCP tools, Genie chat, evals, and deploy are not implemented yet.
 
 Challenge brief: [docs/BRIEF.md](docs/BRIEF.md)  
 Working plan: [plan.md](plan.md)  
@@ -69,13 +69,15 @@ The current `pnpm dev` process starts the API on `PORT` (default 3000) with:
 - `GET /health/live` — process is up
 - `GET /health/ready` — database migrated and seeded (`120` restaurants, `3000` dishes, `6` city centroids)
 
-`POST /api/eval/token` is implemented and returns `{"token":"..."}`. `/mcp` remains reserved and currently returns `501`.
+`POST /api/eval/token` is implemented and returns `{"token":"..."}`. Authenticated `GET /api/restaurants` and `GET /api/restaurants/:restaurant_id/menu` return policy-filtered catalogue results. `/mcp` remains reserved and currently returns `501`.
 
 `pnpm data:profile` validates the catalogue and writes `reports/data-profile.json` plus `reports/data-profile.md`. `pnpm spike:mcp` runs a throwaway MCP transport check; it is not the judge `/mcp` server.
 
 Auth routes now available: `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/profile`, `PATCH /api/profile`, `POST /api/auth/mcp-token`, `DELETE /api/auth/mcp-token/:token_id`.
 
-MCP Inspector and eval commands will be added in later phases. Do not treat the current server as a working commerce or MCP server.
+Catalogue routes now available: `GET /api/restaurants`, `GET /api/restaurants/:restaurant_id/menu`. Both require auth and return safe descriptions only.
+
+MCP Inspector and eval commands will be added in later phases. Do not treat the current server as a working cart, checkout, or MCP server.
 
 ### Dataset
 
@@ -161,12 +163,13 @@ No eval run has been executed. This section will record model, date, commit, tas
 | 2026-12-26 | Cursor agent (Composer) | Implemented Phase 1: catalogue schema freeze, aliases, description isolation, deterministic profiler, MCP v2 transport spike, AI SDK provider import | `pnpm data:profile` exited 0 with 120/3000/40 and CSV parity; `pnpm spike:mcp` listed and called `spike_ping` in modern and legacy modes; `pnpm test` 10/10                       |
 | 2026-12-26 | Cursor agent (Composer) | Implemented Phase 2: Postgres schema, migrations, transaction helper, idempotent catalogue seed, city centroids, DB-backed readiness                 | Clean volume `pnpm db:migrate` + `pnpm db:seed` produced 120/3000/6; repeated seed stayed stable; `pnpm test` 20/20; live `GET /health/ready` 200; reserved judge paths still 501 |
 | 2026-12-26 | Cursor agent (Composer) | Implemented Phase 3: Argon2id signup/login/logout, profile GET/PATCH, eval token isolation, demo seed, CSRF cookie checks                            | `pnpm test` 25/25; live eval token 200 with distinct users; unauthenticated profile 401; invalid eval diet 400; `/mcp` still 501                                                  |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 4: pure policy, authenticated search and menu GET routes, safe descriptions, ETA and price comparators                             | `pnpm test` 40/40; live spicy Bengaluru search returned D2114 at ₹272 / 19 min; injection menus omitted raw text; `/mcp` still 501                                                |
 
 ## Known limitations
 
 - This is a simulator: no payments, restaurant dispatch, or real delivery.
-- Commerce search/cart/checkout and `/mcp` tools are not implemented yet.
+- Cart, checkout, and `/mcp` tools are not implemented yet.
 - Phase 1 spike tool `spike_ping` is throwaway evidence only and is not exposed by the API.
 - Cart, order, and conversation tables exist, but cart/checkout APIs do not.
-- Phase 2 and Phase 3 were validated on local Docker Postgres. There is no separate staging deploy yet.
+- Phases 2–4 were validated on local Docker Postgres. There is no separate staging deploy yet.
 - Eval results and a live URL are not available yet.

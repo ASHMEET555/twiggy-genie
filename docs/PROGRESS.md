@@ -28,7 +28,8 @@ Do not rename:
 | Phase 1 — profiler, integrity, dependency spike    | done        |
 | Phase 2 — schema, migrations, catalogue seed       | done        |
 | Phase 3 — auth, profile, eval token                | done        |
-| Phases 4–12                                        | not started |
+| Phase 4 — policy, search, menu                     | done        |
+| Phases 5–12                                        | not started |
 | Bonus                                              | not started |
 
 ## Update rule
