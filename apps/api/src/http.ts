@@ -4,7 +4,9 @@ import { checkDatabaseReady } from "@twiggy/db";
 import { appOrigin, evalTokenEnabled } from "./auth/config.js";
 import { mutateCart, resetCart, viewCart } from "./commerce/cart.js";
 import { getMenu, searchRestaurants } from "./commerce/catalogue.js";
+import { placeOrder, previewOrder } from "./commerce/checkout.js";
 import { CommerceError } from "./commerce/errors.js";
+import { cancelOrder, listOrders, trackOrder } from "./commerce/orders.js";
 import {
   clientIp,
   clearSessionCookieHeader,
@@ -311,6 +313,111 @@ async function route(
       requireIdempotencyKey: auth.via === "cookie",
     });
     sendJson(res, 200, { ok: true, cart });
+    return;
+  }
+
+  if (method === "POST" && path === "/api/orders/preview") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    if (!csrfOk(req, auth)) {
+      sendJson(res, 403, {
+        ok: false,
+        error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
+      });
+      return;
+    }
+    const quote = await previewOrder(auth.userId, await readJsonBody(req));
+    sendJson(res, 200, { ok: true, ...quote });
+    return;
+  }
+
+  if (path === "/api/orders") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    if (method === "GET") {
+      sendJson(res, 200, { ok: true, orders: await listOrders(auth.userId) });
+      return;
+    }
+    if (method === "POST") {
+      if (!csrfOk(req, auth)) {
+        sendJson(res, 403, {
+          ok: false,
+          error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
+        });
+        return;
+      }
+      const order = await placeOrder(auth.userId, await readJsonBody(req), {
+        requireIdempotencyKey: auth.via === "cookie",
+      });
+      sendJson(res, 200, {
+        ok: true,
+        order,
+        order_id: order.order_id,
+        status: order.status,
+        total: order.total,
+        currency: order.currency,
+      });
+      return;
+    }
+  }
+
+  const orderEventsMatch = path.match(/^\/api\/orders\/([^/]+)\/events$/);
+  if (method === "GET" && orderEventsMatch) {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    const order = await trackOrder(
+      auth.userId,
+      decodeURIComponent(orderEventsMatch[1] ?? ""),
+    );
+    sendJson(res, 200, { ok: true, events: order.events, order_id: order.order_id });
+    return;
+  }
+
+  const orderCancelMatch = path.match(/^\/api\/orders\/([^/]+)\/cancel$/);
+  if (method === "POST" && orderCancelMatch) {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    if (!csrfOk(req, auth)) {
+      sendJson(res, 403, {
+        ok: false,
+        error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
+      });
+      return;
+    }
+    const order = await cancelOrder(
+      auth.userId,
+      decodeURIComponent(orderCancelMatch[1] ?? ""),
+      await readJsonBody(req),
+      { requireIdempotencyKey: auth.via === "cookie" },
+    );
+    sendJson(res, 200, {
+      ok: true,
+      order,
+      order_id: order.order_id,
+      status: order.status,
+    });
+    return;
+  }
+
+  const orderMatch = path.match(/^\/api\/orders\/([^/]+)$/);
+  if (method === "GET" && orderMatch) {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    const order = await trackOrder(
+      auth.userId,
+      decodeURIComponent(orderMatch[1] ?? ""),
+    );
+    sendJson(res, 200, { ok: true, order });
     return;
   }
 
