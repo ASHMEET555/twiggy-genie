@@ -9,9 +9,12 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
-reports/*.json
 reports/*.jsonl
 !reports/.gitkeep
+!reports/data-profile.json
+!reports/seed-manifest.json
+!reports/data-profile.md
+!reports/mcp-spike.json
 *.dump
 .pnpm-store/
 *.tsbuildinfo
