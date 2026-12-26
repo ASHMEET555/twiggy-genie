@@ -1,62 +1,252 @@
 import { createServer } from "node:http";
 import { REQUIRED_EVAL_TOKEN_PATH, REQUIRED_MCP_PATH } from "@twiggy/contracts";
 import { checkDatabaseReady } from "@twiggy/db";
+import { appOrigin, evalTokenEnabled } from "./auth/config.js";
+import {
+  clientIp,
+  clearSessionCookieHeader,
+  readJsonBody,
+  sendJson,
+  sessionCookieHeader,
+} from "./auth/http-util.js";
+import { allowEvalToken } from "./auth/rate-limit.js";
+import { resolveAuth, type AuthUser } from "./auth/session.js";
+import {
+  createEvalToken,
+  getProfile,
+  login,
+  logout,
+  mintMcpToken,
+  patchProfile,
+  revokeMcpToken,
+  signup,
+} from "./auth/service.js";
+
+function pathOf(url: string | undefined): string {
+  return new URL(url ?? "/", "http://localhost").pathname;
+}
+
+function csrfOk(req: import("node:http").IncomingMessage, auth: AuthUser): boolean {
+  if (auth.via === "bearer") {
+    return true;
+  }
+  const origin = req.headers.origin;
+  return origin === appOrigin();
+}
+
+async function requireAuth(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+): Promise<AuthUser | undefined> {
+  const auth = await resolveAuth(req);
+  if (!auth) {
+    sendJson(res, 401, {
+      ok: false,
+      error: { code: "UNAUTHENTICATED", message: "Authentication is required." },
+    });
+    return undefined;
+  }
+  return auth;
+}
 
 export async function handle(
   req: import("node:http").IncomingMessage,
   res: import("node:http").ServerResponse,
 ): Promise<void> {
-  const url = req.url ?? "/";
+  try {
+    await route(req, res);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message === "BODY_TOO_LARGE" || error instanceof SyntaxError) {
+      sendJson(res, 400, {
+        ok: false,
+        error: { code: "INVALID_INPUT", message: "Request body is invalid." },
+      });
+      return;
+    }
+    sendJson(res, 500, {
+      ok: false,
+      error: { code: "TEMPORARY_FAILURE", message: "Request failed." },
+    });
+  }
+}
 
-  if (req.method === "GET" && url === "/health/live") {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true, service: "twiggy-genie" }));
+async function route(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+): Promise<void> {
+  const method = req.method ?? "GET";
+  const path = pathOf(req.url);
+
+  if (method === "GET" && path === "/health/live") {
+    sendJson(res, 200, { ok: true, service: "twiggy-genie" });
     return;
   }
 
-  if (req.method === "GET" && url === "/health/ready") {
+  if (method === "GET" && path === "/health/ready") {
     try {
       const ready = await checkDatabaseReady();
-      res.writeHead(ready.ok ? 200 : 503, { "content-type": "application/json" });
-      res.end(
-        JSON.stringify({
-          ok: ready.ok,
-          service: "twiggy-genie",
-          restaurants: ready.restaurants,
-          dishes: ready.dishes,
-          centroids: ready.centroids,
-          migrations: ready.migrations,
-        }),
-      );
+      sendJson(res, ready.ok ? 200 : 503, {
+        ok: ready.ok,
+        service: "twiggy-genie",
+        restaurants: ready.restaurants,
+        dishes: ready.dishes,
+        centroids: ready.centroids,
+        migrations: ready.migrations,
+      });
     } catch {
-      res.writeHead(503, { "content-type": "application/json" });
-      res.end(
-        JSON.stringify({
-          ok: false,
-          service: "twiggy-genie",
-          error: { code: "DB_UNAVAILABLE" },
-        }),
-      );
+      sendJson(res, 503, {
+        ok: false,
+        service: "twiggy-genie",
+        error: { code: "DB_UNAVAILABLE" },
+      });
     }
     return;
   }
 
-  if (url === REQUIRED_EVAL_TOKEN_PATH || url === REQUIRED_MCP_PATH) {
-    res.writeHead(501, { "content-type": "application/json" });
-    res.end(
-      JSON.stringify({
+  if (path === REQUIRED_EVAL_TOKEN_PATH) {
+    if (method !== "POST") {
+      sendJson(res, 405, {
         ok: false,
-        error: {
-          code: "NOT_IMPLEMENTED",
-          message: "Required judge endpoints are reserved and not implemented yet.",
-        },
-      }),
+        error: { code: "INVALID_INPUT", message: "Use POST for eval token." },
+      });
+      return;
+    }
+    if (!evalTokenEnabled()) {
+      sendJson(res, 404, { ok: false, error: { code: "NOT_FOUND" } });
+      return;
+    }
+    if (!allowEvalToken(clientIp(req))) {
+      sendJson(res, 429, {
+        ok: false,
+        error: { code: "RATE_LIMITED", message: "Too many eval token requests." },
+      });
+      return;
+    }
+    const created = await createEvalToken(await readJsonBody(req));
+    sendJson(res, created.status, created.body);
+    return;
+  }
+
+  if (method === "POST" && path === "/api/auth/signup") {
+    const created = await signup(await readJsonBody(req));
+    if ("token" in created) {
+      sendJson(res, created.status, created.body, {
+        "set-cookie": sessionCookieHeader(created.token, created.ttl),
+      });
+      return;
+    }
+    sendJson(res, created.status, created.body);
+    return;
+  }
+
+  if (method === "POST" && path === "/api/auth/login") {
+    const result = await login(await readJsonBody(req));
+    if ("token" in result) {
+      sendJson(res, result.status, result.body, {
+        "set-cookie": sessionCookieHeader(result.token, result.ttl),
+      });
+      return;
+    }
+    sendJson(res, result.status, result.body);
+    return;
+  }
+
+  if (method === "POST" && path === "/api/auth/logout") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    if (!csrfOk(req, auth)) {
+      sendJson(res, 403, {
+        ok: false,
+        error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
+      });
+      return;
+    }
+    await logout(auth.tokenHash);
+    sendJson(res, 200, { ok: true }, { "set-cookie": clearSessionCookieHeader() });
+    return;
+  }
+
+  if (method === "POST" && path === "/api/auth/mcp-token") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    if (!csrfOk(req, auth)) {
+      sendJson(res, 403, {
+        ok: false,
+        error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
+      });
+      return;
+    }
+    sendJson(res, 200, await mintMcpToken(auth.userId));
+    return;
+  }
+
+  const mcpTokenMatch = path.match(/^\/api\/auth\/mcp-token\/([^/]+)$/);
+  if (method === "DELETE" && mcpTokenMatch) {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    if (!csrfOk(req, auth)) {
+      sendJson(res, 403, {
+        ok: false,
+        error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
+      });
+      return;
+    }
+    const revoked = await revokeMcpToken(auth.userId, mcpTokenMatch[1] ?? "");
+    sendJson(
+      res,
+      revoked ? 200 : 404,
+      revoked ? { ok: true } : { ok: false, error: { code: "NOT_FOUND" } },
     );
     return;
   }
 
-  res.writeHead(404, { "content-type": "application/json" });
-  res.end(JSON.stringify({ ok: false, error: { code: "NOT_FOUND" } }));
+  if (path === "/api/profile") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    if (method === "GET") {
+      const profile = await getProfile(auth.userId);
+      if (!profile) {
+        sendJson(res, 404, { ok: false, error: { code: "NOT_FOUND" } });
+        return;
+      }
+      sendJson(res, 200, profile);
+      return;
+    }
+    if (method === "PATCH") {
+      if (!csrfOk(req, auth)) {
+        sendJson(res, 403, {
+          ok: false,
+          error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
+        });
+        return;
+      }
+      const updated = await patchProfile(auth.userId, await readJsonBody(req));
+      sendJson(res, updated.status, updated.body);
+      return;
+    }
+  }
+
+  if (path === REQUIRED_MCP_PATH) {
+    sendJson(res, 501, {
+      ok: false,
+      error: {
+        code: "NOT_IMPLEMENTED",
+        message: "Required judge endpoints are reserved and not implemented yet.",
+      },
+    });
+    return;
+  }
+
+  sendJson(res, 404, { ok: false, error: { code: "NOT_FOUND" } });
 }
 
 export function createGenieServer() {

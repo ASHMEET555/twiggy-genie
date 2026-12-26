@@ -19,7 +19,8 @@
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:migrate": "tsx scripts/db-migrate.ts",
-    "db:seed": "tsx scripts/db-seed.ts"
+    "db:seed": "tsx scripts/db-seed.ts",
+    "db:seed-demo": "tsx scripts/db-seed-demo.ts"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
