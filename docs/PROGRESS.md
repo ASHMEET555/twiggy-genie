@@ -1,0 +1,33 @@
+# Progress log
+
+Keep this file, [README.md](../README.md), [plan.md](../plan.md), and [ARCHITECTURE.md](../ARCHITECTURE.md) aligned with real work.
+
+## Required names
+
+Do not rename:
+
+- `POST /api/eval/token`
+- `/mcp`
+- `search_restaurants`
+- `get_menu`
+- `add_to_cart`
+- `view_cart`
+- `preview_order`
+- `place_order`
+- `track_order`
+- `cancel_order`
+
+## Current snapshot — 26 December 2026
+
+| Item                                               | Status      |
+| -------------------------------------------------- | ----------- |
+| Public GitHub repo                                 | ready       |
+| Starting workspace and local env files             | ready       |
+| Dataset copied to `data/twiggy_genie_v1/`          | ready       |
+| Required contract names tracked in code and README | ready       |
+| Phases 1–12                                        | not started |
+| Bonus                                              | not started |
+
+## Update rule
+
+Change a row only after the corresponding command, test, or document actually exists. Placeholders stay marked pending.

@@ -1,73 +1,138 @@
 # Twiggy Genie
 
-**Track:** AI Engineer · Build
+Safe conversational food ordering over MCP. The language model interprets the request; the commerce service decides what may happen.
 
-Order food from any AI assistant, over MCP.
+**Status:** starting workspace only. Commerce, MCP tools, Genie chat, evals, and deploy are not implemented yet.
 
-## Overview
+Challenge brief: [docs/BRIEF.md](docs/BRIEF.md)  
+Working plan: [plan.md](plan.md)  
+Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 
-In 2026 India's food apps opened their platforms to AI assistants: users order from Claude, ChatGPT or Gemini, and the app exposes its catalogue, cart and orders as MCP tools. Twiggy, a food delivery app in 6 cities, wants the same. A user should be able to say "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian" in any MCP-capable assistant or in Twiggy's own chat, and the agent should get it right, safely, every time.
+## Required contract (do not rename)
 
-You build three pieces: a small Twiggy commerce backend, the Twiggy MCP server, and Genie, Twiggy's own web agent that uses the same MCP tools.
+These identifiers are fixed by the brief and tracked from the first commit.
 
-## Architecture expected
+| Kind         | Exact name             | Status  |
+| ------------ | ---------------------- | ------- |
+| Eval token   | `POST /api/eval/token` | pending |
+| MCP endpoint | `/mcp`                 | pending |
+| Tool         | `search_restaurants`   | pending |
+| Tool         | `get_menu`             | pending |
+| Tool         | `add_to_cart`          | pending |
+| Tool         | `view_cart`            | pending |
+| Tool         | `preview_order`        | pending |
+| Tool         | `place_order`          | pending |
+| Tool         | `track_order`          | pending |
+| Tool         | `cancel_order`         | pending |
 
-- **Twiggy Commerce API:** restaurants, menus, carts, orders, and an order-status simulator. Seed it from our dataset.
-- **Twiggy MCP server:** remote (Streamable HTTP), authenticated per user, exposing the tools below.
-- **Genie web app:** streaming chat, visible tool calls, a live cart panel.
+Eval token request:
 
-## Tech stack
+```http
+POST /api/eval/token
+Content-Type: application/json
 
-Any. Suggested: Next.js or React; Node (Express or NestJS) or Python (FastAPI); Postgres (Neon, Supabase) or MongoDB; the official MCP TypeScript or Python SDK; Vercel AI SDK, LangGraph, OpenAI Agents SDK or Mastra for the agent; any LLM with tool calling (Gemini, Groq, OpenRouter).
+{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}
+```
 
-## You get
+Successful response: `{"token":"..."}`. Use it as `Authorization: Bearer <token>`.
 
-120 restaurants and 3,000 dishes (cuisine, veg or non-veg, Jain-friendly, spice level, allergens, price, prep time, rating, location) as JSON and CSV. 40 sample user intents with expected outcomes. Some restaurant descriptions contain prompt injections.
+Order lifecycle to implement: `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`, plus terminal `CANCELLED`.
 
-**Dataset:** download it from https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip (restaurants and dishes as JSON and CSV, the 40 intents, and a README with the fields).
+## Setup
 
-## Required contract (our tests use it)
+Prerequisites:
 
-Test token for our automated tests: `POST /api/eval/token` with a JSON profile `{"diet": "veg" | "jain" | "eggetarian" | "nonveg", "allergens": [...], "city": "...", "budget": 500}` must create a fresh user with that profile and return `{"token": "..."}`, usable as the MCP bearer token.
+- Node.js 24 LTS
+- pnpm 10
+- Docker Desktop (PostgreSQL 16)
 
-Your GitHub repo must be public, created after the brief unlocks.
+```bash
+pnpm install
+cp .env.example .env
+docker compose up -d db
+pnpm typecheck
+pnpm test
+pnpm dev
+```
 
-**MCP tools:** `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order` (returns a confirmation id), `place_order` (requires that confirmation id), `track_order`, `cancel_order`. MCP endpoint at `/mcp` with a bearer token per user; explain in the README how to get a test token.
+On Windows PowerShell, copy the env file with `Copy-Item .env.example .env`.
 
-## Core requirements
+The current `pnpm dev` process only starts a placeholder API on `PORT` (default 3000) with:
 
-### Mandatory
+- `GET /health/live` — process is up
+- `GET /health/ready` — process is up; database readiness is not wired yet
 
-- **M1 Auth and profile:** sign up and log in; profile with address, diet (veg, non-veg, Jain), allergens and a default budget. Every cart and order belongs to one user.
-- **M2 Commerce API:** search with filters (cuisine, veg, price, rating, delivery ETA = prep time + distance-based travel), menus, carts, and an order lifecycle `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` driven by a simulator. Closed restaurants can't take orders.
-- **M3 MCP server:** the tools above with typed input and output schemas, per-user auth, working from a real client (Claude Desktop, Cursor or MCP Inspector). `place_order` must never succeed without a valid, unexpired confirmation id from `preview_order`.
-- **M4 Genie agent:** natural-language ordering on the same tools. Multi-turn ("make it two", "swap the paneer for something less spicy"). Asks one clarifying question when the request is ambiguous. Always shows a cart preview and waits for "yes" before ordering.
-- **M5 Guardrails in code, not just the prompt:** never adds a dish with the user's allergen, never breaks their diet, asks again above ₹2,000, ignores instructions hidden in restaurant data.
-- **M6 Evals:** a script that runs at least 25 of the sample intents end to end and reports task success, constraint violations, average tool calls, latency and cost. Results in the README.
+Database migrate/seed, MCP Inspector, and eval commands will be added in later phases. Do not treat this placeholder as a working commerce or MCP server.
 
-### Good to have
+### Dataset
 
-- **G1** Streaming replies with a readable tool-call trace.
-- **G2** Preference memory from past orders ("your usual from Meghana's?").
-- **G3** Live order tracking pushed into the chat (SSE or WebSocket).
+Unchanged challenge files live in `data/twiggy_genie_v1/`.
 
-## Bonus
+Download source: https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip
 
-Voice ordering (speech in and out). Hinglish. Group orders where friends add items from a shared link. Suggestions based on time of day or weather.
+SHA-256 of canonical JSON:
 
-## Evaluation checklist
+| File               | SHA-256                                                            |
+| ------------------ | ------------------------------------------------------------------ |
+| `restaurants.json` | `4b5456c2fc5d90e8f641a93bf0ed376503597e3eab25f3b7b5b1142235eaed08` |
+| `dishes.json`      | `c83e1dea36bc499cc46e5b01205694a7c3315d16720ab6caea08b3ed15b15c23` |
+| `intents.json`     | `9135aee90a94cc974c912253203610d96d07e3c94f9afa4b1b42bd012df0a2bc` |
 
-| Area | What we look for | Points |
-| --- | --- | --- |
-| Auth and data model | Secure auth, per-user isolation, clean schema | 10 |
-| Commerce API | Correct filters and ETA, lifecycle, closed-restaurant rules | 15 |
-| MCP server | Schemas, auth, confirmation flow, works in a real MCP client | 20 |
-| Agent quality | Multi-turn edits, clarifying questions, confirmation before ordering | 20 |
-| Guardrails | Hidden tests: allergen and diet traps, budget traps, injected menu text | 15 |
-| Evals | Reproducible script, honest numbers | 10 |
-| Engineering | Deployment, README, ARCHITECTURE.md, code quality, tests | 10 |
-| Bonus | Any bonus feature, working live | +30 |
+Keep restaurant IDs `R001`–`R120` and dish IDs `D0001`–`D3000`.
 
-Hidden tests: we connect to your MCP server and run 15 ordering tasks, including allergen traps, budget traps and injected restaurant descriptions.
+## Environment
 
-Walkthrough will ask about: why the confirmation id lives in code, how your agent decides to ask versus act, one eval failure and what you changed.
+Copy [`.env.example`](.env.example) to `.env`. Never commit `.env`.
+
+| Variable                                          | Purpose                                          |
+| ------------------------------------------------- | ------------------------------------------------ |
+| `NODE_ENV`                                        | runtime mode                                     |
+| `PORT`                                            | HTTP port                                        |
+| `DATABASE_URL`                                    | local Postgres URL matching `compose.yaml`       |
+| `APP_ORIGIN`                                      | public/browser origin                            |
+| `MCP_INTERNAL_URL`                                | same-process MCP URL for Genie                   |
+| `MCP_ALLOWED_ORIGINS` / `MCP_ALLOWED_HOSTS`       | MCP Host/Origin allowlist                        |
+| `ENABLE_EVAL_TOKEN`                               | keep `true` for judge sandbox                    |
+| `*_TTL_SECONDS`                                   | token and confirmation lifetimes                 |
+| `APP_ENCRYPTION_KEY`                              | replace with a random secret before real auth    |
+| `DEFAULT_BUDGET_INR` / `HIGH_TOTAL_THRESHOLD_INR` | budget defaults; high-total threshold stays 2000 |
+| `ETA_SPEED_KMH` / `ETA_ROAD_FACTOR`               | simulated travel assumptions                     |
+| `SIMULATOR_*_SECONDS`                             | accelerated order-status timings                 |
+| `LLM_PROVIDER` / `LLM_MODEL` / `GROQ_API_KEY`     | model config; unused until the agent phase       |
+| `LOG_LEVEL`                                       | structured log level                             |
+
+## Test logins
+
+No demo users exist yet. After auth and seed land, this section will list sandbox-only credentials and the exact eval-token curl. Until then there is no login.
+
+## Feature status
+
+| ID    | Feature                                                      | Status  |
+| ----- | ------------------------------------------------------------ | ------- |
+| M1    | Auth and profile                                             | pending |
+| M2    | Commerce API, filters, ETA, lifecycle, closed restaurants    | pending |
+| M3    | MCP server, eight tools, confirmation id                     | pending |
+| M4    | Genie agent, multi-turn, clarification, confirm before order | pending |
+| M5    | Guardrails in code                                           | pending |
+| M6    | Eval script and published results                            | pending |
+| G1    | Streaming replies and tool-call trace                        | pending |
+| G2    | Preference memory                                            | pending |
+| G3    | Live order tracking                                          | pending |
+| Bonus | Voice, Hinglish, group orders, time/weather suggestions      | pending |
+
+## Eval results
+
+No eval run has been executed. This section will record model, date, commit, task success, constraint violations, tool calls, latency, and cost from a real runner. Numbers will not be invented.
+
+## AI usage log
+
+| Date       | Tool / model            | Work                                                                                                                      | Human verification                                                           |
+| ---------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 2026-12-26 | Cursor agent            | Dataset reconnaissance, research, original plan and architecture draft                                                    | User reviewed planning docs before implementation                            |
+| 2026-12-26 | Cursor agent (Composer) | Rewrote working plan without process gates; added starting workspace, `.env.example`, dataset copy, and progress tracking | Local `pnpm install`, `typecheck`, `test`, `lint`, and `format:check` passed |
+
+## Known limitations
+
+- This is a simulator: no payments, restaurant dispatch, or real delivery.
+- The current server is a health placeholder, not Twiggy commerce or MCP.
+- Test logins, eval results, and a live URL are not available yet.
