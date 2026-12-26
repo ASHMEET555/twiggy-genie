@@ -56,6 +56,12 @@ export {
   type SignupRequest,
 } from "./auth.js";
 export {
+  chatApproveSchema,
+  chatRequestSchema,
+  type ChatApprove,
+  type ChatRequest,
+} from "./chat.js";
+export {
   CART_OPERATIONS,
   PRICE_COMPARATORS,
   cancelOrderSchema,
@@ -70,3 +76,23 @@ export {
   type PlaceOrder,
   type PreviewOrder,
 } from "./commerce.js";
+export {
+  mcpAddToCartInputSchema,
+  mcpCancelOrderInputSchema,
+  mcpCancelOrderOutputSchema,
+  mcpCartOutputSchema,
+  mcpErrorBodySchema,
+  mcpGetMenuInputSchema,
+  mcpGetMenuOutputSchema,
+  mcpPlaceOrderInputSchema,
+  mcpPlaceOrderOutputSchema,
+  mcpPreviewOrderInputSchema,
+  mcpPreviewOrderOutputSchema,
+  mcpSearchRestaurantsInputSchema,
+  mcpSearchRestaurantsOutputSchema,
+  mcpTrackOrderInputSchema,
+  mcpTrackOrderOutputSchema,
+  mcpViewCartInputSchema,
+  type McpGetMenuInput,
+  type McpSearchRestaurantsInput,
+} from "./mcp.js";

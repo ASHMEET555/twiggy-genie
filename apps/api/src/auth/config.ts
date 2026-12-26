@@ -26,3 +26,12 @@ export function evalRateLimitPerMinute(): number {
 export function cookieSecure(): boolean {
   return appOrigin().startsWith("https://") || process.env.NODE_ENV === "production";
 }
+
+export function trustProxy(): boolean {
+  return (process.env.TRUST_PROXY ?? "false") === "true";
+}
+
+export function evalGlobalRateLimitPerMinute(): number {
+  const value = Number(process.env.EVAL_GLOBAL_RATE_LIMIT_PER_MIN ?? 600);
+  return Number.isInteger(value) && value > 0 ? value : 600;
+}

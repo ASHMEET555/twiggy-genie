@@ -31,7 +31,10 @@ Do not rename:
 | Phase 4 — policy, search, menu                     | done        |
 | Phase 5 — cart                                     | done        |
 | Phase 6 — checkout and lifecycle                   | done        |
-| Phases 7–12                                        | not started |
+| Phase 7 — MCP `/mcp` and eight tools               | done        |
+| Phase 5–7 audit and hardening                      | done        |
+| Phase 8 — Genie agent                              | done        |
+| Phases 9–12                                        | not started |
 | Bonus                                              | not started |
 
 ## Update rule

@@ -1,0 +1,27 @@
+{
+  "phase": 8,
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "transport": "POST /api/chat with eval bearer, Genie MCP client over Streamable HTTP /mcp",
+  "scenario": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+  "profile": {
+    "diet": "veg",
+    "allergens": ["peanut"],
+    "city": "Bengaluru",
+    "budget": 500
+  },
+  "result": {
+    "status": 200,
+    "latency_ms": 2355,
+    "preview": true,
+    "quote_total_inr": 272,
+    "ordered_before_yes": false,
+    "ordered_after_yes": true,
+    "order_count_after_yes": 1
+  },
+  "notes": [
+    "Tokens, confirmation IDs, and API keys are omitted.",
+    "The first model turn searched, then the controller added a grounded dish and previewed.",
+    "A previous smoke hit Groq TPM 8000 and recovered on a later attempt; provider failure must not place an order."
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "client": "@modelcontextprotocol/client 2.6.0",
+  "transport": "Streamable HTTP",
+  "endpoint": "http://127.0.0.1:3000/mcp",
+  "started_at": "2026-12-26T12:21:44.440Z",
+  "unauthenticated_status": 401,
+  "workflow": {
+    "listed": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "place_order",
+      "track_order",
+      "cancel_order"
+    ],
+    "search_ok": true,
+    "search_count": 8,
+    "menu_safe_description": "South Indian in Bengaluru.",
+    "unsafe_add": {
+      "isError": true,
+      "code": "ALLERGEN_CONFLICT"
+    },
+    "cart_total": 272,
+    "doubled_total": 544,
+    "swapped_dish": "D0001",
+    "swapped_quantity": 2,
+    "swapped_total": 686,
+    "restored_total": 272,
+    "view_total": 272,
+    "place_without_confirmation": {
+      "isError": true
+    },
+    "stale_confirmation": {
+      "isError": true,
+      "code": "CONFIRMATION_STALE"
+    },
+    "placed_status": "PLACED",
+    "duplicate_same_order": true,
+    "tracked_status": "PLACED",
+    "cancelled_status": "CANCELLED",
+    "injection_isolated": true,
+    "confirmation_present": true
+  },
+  "high_value": {
+    "total": 2860,
+    "requires_budget_override": true,
+    "requires_high_total_confirmation": true,
+    "missing_flags": {
+      "isError": true,
+      "code": "BUDGET_OVERRIDE_REQUIRED"
+    },
+    "budget_only": {
+      "isError": true,
+      "code": "HIGH_TOTAL_CONFIRMATION_REQUIRED"
+    },
+    "placed_status": "PLACED",
+    "placed_total": 2860
+  },
+  "isolation": {
+    "stranger_cart_empty": true
+  },
+  "listed_exact": true,
+  "inspector_cli": {
+    "version": "@modelcontextprotocol/inspector CLI",
+    "tools_list_count": 8,
+    "unsafe_add_code": "ALLERGEN_CONFLICT",
+    "add_total": 272,
+    "set_quantity_2_total": 544,
+    "replace_dish": "D0001",
+    "replace_quantity": 2,
+    "replace_total": 686,
+    "stale_confirmation_code": "CONFIRMATION_STALE",
+    "placed_status": "PLACED",
+    "duplicate_same_order": true,
+    "tracked_status": "PLACED",
+    "cancelled_status": "CANCELLED",
+    "high_value_total": 2860,
+    "high_value_missing_flags": "BUDGET_OVERRIDE_REQUIRED",
+    "high_value_budget_only": "HIGH_TOTAL_CONFIRMATION_REQUIRED",
+    "high_value_placed_status": "PLACED",
+    "tokens_and_confirmation_ids_omitted": true
+  },
+  "finished_at": "2026-12-26T12:21:45.401Z"
+}

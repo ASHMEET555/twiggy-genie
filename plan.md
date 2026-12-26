@@ -2,7 +2,7 @@
 
 **Track:** India AI Open · Round 2 · AI Engineer (Build)  
 **Planning date:** 26 December 2026  
-**Status:** Phases 1–6 complete; Phases 7–12 have not started  
+**Status:** Phases 1–8 complete locally; Phases 9–12 have not started  
 **Companion:** [ARCHITECTURE.md](ARCHITECTURE.md) (technical design, contracts, data model, and failure handling)  
 **Original planning draft:** [docs/plan-original.md](docs/plan-original.md)
 
@@ -10,24 +10,25 @@ This is the working plan. Progress is tracked here, in [README.md](README.md), a
 
 ## Progress tracker
 
-| Area                                           | Status  | Where it is tracked                               |
-| ---------------------------------------------- | ------- | ------------------------------------------------- |
-| Public repo, starting files, local environment | done    | README setup, `.env.example`, this plan           |
-| Required contract names frozen as identifiers  | done    | README + `packages/contracts`                     |
-| Dataset copied unchanged with checksums        | done    | `data/twiggy_genie_v1/`                           |
-| Phase 1 — data profiler                        | done    | `reports/`, `pnpm data:profile`                   |
-| Phase 2 — schema and seed                      | done    | `packages/db`, `pnpm db:migrate`, `pnpm db:seed`  |
-| Phase 3 — auth, profile, eval token            | done    | README test logins, `POST /api/eval/token`        |
-| Phase 4 — policy, search, menu                 | done    | GET `/api/restaurants`, GET menu, `packages/core` |
-| Phase 5 — cart                                 | done    | REST `/api/cart`, shared cart service             |
-| Phase 6 — checkout and lifecycle               | done    | REST preview/place/track/cancel                   |
-| Phase 7 — MCP `/mcp` and eight tools           | pending | README required contract                          |
-| Phase 8 — Genie agent                          | pending | README AI usage log                               |
-| Phase 9 — web app                              | pending | README feature status                             |
-| Phase 10 — evals                               | pending | README eval results                               |
-| Phase 11 — deploy and CI                       | pending | README live URLs                                  |
-| Phase 12 — submission docs                     | pending | README + ARCHITECTURE.md                          |
-| Bonus                                          | pending | README feature status                             |
+| Area                                           | Status  | Where it is tracked                                  |
+| ---------------------------------------------- | ------- | ---------------------------------------------------- |
+| Public repo, starting files, local environment | done    | README setup, `.env.example`, this plan              |
+| Required contract names frozen as identifiers  | done    | README + `packages/contracts`                        |
+| Dataset copied unchanged with checksums        | done    | `data/twiggy_genie_v1/`                              |
+| Phase 1 — data profiler                        | done    | `reports/`, `pnpm data:profile`                      |
+| Phase 2 — schema and seed                      | done    | `packages/db`, `pnpm db:migrate`, `pnpm db:seed`     |
+| Phase 3 — auth, profile, eval token            | done    | README test logins, `POST /api/eval/token`           |
+| Phase 4 — policy, search, menu                 | done    | GET `/api/restaurants`, GET menu, `packages/core`    |
+| Phase 5 — cart                                 | done    | REST `/api/cart`, shared cart service                |
+| Phase 6 — checkout and lifecycle               | done    | REST preview/place/track/cancel                      |
+| Phase 7 — MCP `/mcp` and eight tools           | done    | `/mcp`, eight tools, `reports/mcp-phase7.json`       |
+| Phase 5–7 audit and hardening                  | done    | `docs/context.md`, `reports/mcp-phase5-7-audit.json` |
+| Phase 8 — Genie agent                          | done    | `/api/chat`, `reports/genie-phase8-smoke.json`       |
+| Phase 9 — web app                              | pending | README feature status                                |
+| Phase 10 — evals                               | pending | README eval results                                  |
+| Phase 11 — deploy and CI                       | pending | README live URLs                                     |
+| Phase 12 — submission docs                     | pending | README + ARCHITECTURE.md                             |
+| Bonus                                          | pending | README feature status                                |
 
 Update this table only with real status. Do not mark a phase done from a placeholder.
 
@@ -339,4 +340,4 @@ Primary documentation consulted via web search on 26 Dec 2026. Use the installed
 - [R12] [Railway PostgreSQL](https://docs.railway.com/databases/postgresql)
 - [R13] [Railway health checks](https://docs.railway.com/deployments/healthchecks)
 
-**Decision status:** stack, assumed ETA constants, zero fees, no real payment, cancellation window, demo centroid, default-vs-explicit budget, cross-restaurant cart behavior, and exact tool arguments are design proposals, not requirements explicitly specified by the organizer. Confirm or revise at Phase 1; document any change in both architecture and README. Dataset analysis, research, the starting workspace, Phase 1 profiling, Phase 2 schema/seed, Phase 3 auth/profile/eval token, Phase 4 policy/search/menu, Phase 5 cart, and Phase 6 checkout/lifecycle exist; MCP, agent, evals, and deploy have not been implemented.
+**Decision status:** stack, assumed ETA constants, zero fees, no real payment, cancellation window, demo centroid, default-vs-explicit budget, cross-restaurant cart behavior, and exact tool arguments are design proposals, not requirements explicitly specified by the organizer. Confirm or revise at Phase 1; document any change in both architecture and README. Dataset analysis, research, the starting workspace, Phase 1 profiling, Phase 2 schema/seed, Phase 3 auth/profile/eval token, Phase 4 policy/search/menu, Phase 5 cart, Phase 6 checkout/lifecycle, Phase 7 MCP, and Phase 8 Genie exist; evals and deploy have not been implemented.

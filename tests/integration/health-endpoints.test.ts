@@ -49,7 +49,7 @@ describe("phase 2 API endpoints", () => {
     });
   });
 
-  it("issues an eval token and keeps /mcp unimplemented", async () => {
+  it("issues an eval token and requires bearer auth on /mcp", async () => {
     const evalToken = await fetch(`${url}${REQUIRED_EVAL_TOKEN_PATH}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -70,8 +70,9 @@ describe("phase 2 API endpoints", () => {
     await expect(evalToken.json()).resolves.toEqual(
       expect.objectContaining({ token: expect.any(String) }),
     );
-    expect(mcpGet.status).toBe(501);
-    expect(mcpPost.status).toBe(501);
+    expect(mcpGet.status).toBe(401);
+    expect(mcpPost.status).toBe(401);
+    expect(mcpGet.headers.get("www-authenticate")).toMatch(/Bearer/i);
   });
 
   it("GET unknown path returns 404", async () => {

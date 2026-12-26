@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import prettier from "prettier";
 import {
   CITIES,
   dishRecordSchema,
@@ -238,7 +239,25 @@ function openJoin(restaurants: RestaurantRecord[], dishes: DishRecord[]) {
   });
 }
 
-function profile(): number {
+async function prettierOptions(
+  path: string,
+  parser: "json" | "markdown",
+): Promise<prettier.Options> {
+  const resolved = (await prettier.resolveConfig(path)) ?? {};
+  return { ...resolved, parser, filepath: path, endOfLine: "lf" };
+}
+
+async function writePrettyJson(path: string, value: unknown): Promise<void> {
+  const formatted = await prettier.format(
+    `${JSON.stringify(value, null, 2)}\n`,
+    await prettierOptions(path, "json"),
+  );
+  writeFileSync(path, formatted.endsWith("\n") ? formatted : `${formatted}\n`, {
+    encoding: "utf8",
+  });
+}
+
+async function profile(): Promise<number> {
   const issues: Issue[] = [];
   const checksums = {
     "restaurants.json": sha256File(join(DATA_DIR, "restaurants.json")),
@@ -556,15 +575,16 @@ function profile(): number {
   };
 
   mkdirSync(REPORT_DIR, { recursive: true });
-  writeFileSync(
-    join(REPORT_DIR, "data-profile.json"),
-    `${JSON.stringify(report, null, 2)}\n`,
+  await writePrettyJson(join(REPORT_DIR, "data-profile.json"), report);
+  await writePrettyJson(join(REPORT_DIR, "seed-manifest.json"), manifest);
+  const markdownPath = join(REPORT_DIR, "data-profile.md");
+  const markdown = await prettier.format(
+    renderMarkdown(report),
+    await prettierOptions(markdownPath, "markdown"),
   );
-  writeFileSync(
-    join(REPORT_DIR, "seed-manifest.json"),
-    `${JSON.stringify(manifest, null, 2)}\n`,
-  );
-  writeFileSync(join(REPORT_DIR, "data-profile.md"), renderMarkdown(report));
+  writeFileSync(markdownPath, markdown.endsWith("\n") ? markdown : `${markdown}\n`, {
+    encoding: "utf8",
+  });
 
   if (!report.ok) {
     console.error(`data profile failed with ${issues.length} issue(s)`);
@@ -637,4 +657,4 @@ ${
 `;
 }
 
-process.exit(profile());
+process.exit(await profile());

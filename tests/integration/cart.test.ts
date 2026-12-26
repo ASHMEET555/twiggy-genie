@@ -62,6 +62,8 @@ describe("phase 5 secure cart engine", () => {
   beforeAll(async () => {
     await migrate();
     await seedCatalogue();
+    await query(`DELETE FROM cart_items WHERE dish_id IN ('D0010', 'D0305', 'D0407')`);
+    await query(`DELETE FROM cart_items WHERE dish_id IN ('D0010', 'D0305', 'D0407')`);
     const server = createGenieServer();
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", () => resolve());
@@ -463,8 +465,120 @@ describe("phase 5 secure cart engine", () => {
     expect(cleared.cart.constraints).toEqual({});
   });
 
-  it("keeps /mcp reserved", async () => {
+  it("replays an identical mutation after the cart version has advanced", async () => {
+    const token = await evalToken(url, {
+      diet: "veg",
+      allergens: [],
+      city: "Bengaluru",
+      budget: 500,
+    });
+    const empty = (await (await authFetch(url, token, "/api/cart")).json()) as CartBody;
+    const payload = {
+      dish_id: "D2114",
+      quantity: 1,
+      expected_cart_version: empty.cart.cart_version,
+      idempotency_key: "version-retry-001",
+    };
+    const first = await authFetch(url, token, "/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    expect(first.status).toBe(200);
+    const firstBody = (await first.json()) as CartBody;
+    const retry = await authFetch(url, token, "/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    expect(retry.status).toBe(200);
+    const retryBody = (await retry.json()) as CartBody;
+    expect(retryBody.cart.cart_version).toBe(firstBody.cart.cart_version);
+    expect(retryBody.cart.total).toBe(272);
+    const live = (await (await authFetch(url, token, "/api/cart")).json()) as CartBody;
+    expect(live.cart.items).toHaveLength(1);
+    expect(live.cart.cart_version).toBe(firstBody.cart.cart_version);
+  });
+
+  it("keeps the original cart when quantity or replacement exceeds a hard budget", async () => {
+    const token = await evalToken(url, {
+      diet: "veg",
+      allergens: [],
+      city: "Bengaluru",
+      budget: 500,
+    });
+    const added = await authFetch(url, token, "/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify({
+        dish_id: "D2114",
+        quantity: 1,
+        constraints: { max_total: 400, max_total_cmp: "at_most" },
+      }),
+    });
+    expect(added.status).toBe(200);
+    const before = (await added.json()) as CartBody;
+
+    const quantity = await authFetch(url, token, "/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify({ dish_id: "D2114", quantity: 2, operation: "set" }),
+    });
+    expect(quantity.status).toBe(403);
+    expect(((await quantity.json()) as ErrorBody).error.code).toBe("BUDGET_EXCEEDED");
+
+    const replaced = await authFetch(url, token, "/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify({
+        dish_id: "D0001",
+        operation: "replace",
+        replace_dish_id: "D2114",
+        quantity: 2,
+      }),
+    });
+    expect(replaced.status).toBe(403);
+    expect(((await replaced.json()) as ErrorBody).error.code).toBe("BUDGET_EXCEEDED");
+
+    const after = (await (await authFetch(url, token, "/api/cart")).json()) as CartBody;
+    expect(after.cart.items).toEqual(before.cart.items);
+    expect(after.cart.total).toBe(272);
+    expect(after.cart.cart_version).toBe(before.cart.cart_version);
+    expect(after.cart.constraints).toEqual(before.cart.constraints);
+  });
+
+  it("serializes concurrent profile updates with cart mutations", async () => {
+    const token = await evalToken(url, {
+      diet: "veg",
+      allergens: [],
+      city: "Bengaluru",
+      budget: 500,
+    });
+    const [patched, added] = await Promise.all([
+      authFetch(url, token, "/api/profile", {
+        method: "PATCH",
+        body: JSON.stringify({ allergens: ["peanut"] }),
+      }),
+      authFetch(url, token, "/api/cart/items", {
+        method: "POST",
+        body: JSON.stringify({ dish_id: "D0010" }),
+      }),
+    ]);
+    expect(patched.status).toBe(200);
+    expect([200, 403]).toContain(added.status);
+    const cart = (await (await authFetch(url, token, "/api/cart")).json()) as CartBody;
+    const hasPeanutDish = cart.cart.items.some((item) => item.dish_id === "D0010");
+    if (hasPeanutDish) {
+      expect(cart.cart.valid).toBe(false);
+      expect(cart.cart.blockers).toContain("ALLERGEN_CONFLICT");
+      const repaired = await authFetch(url, token, "/api/cart/items", {
+        method: "POST",
+        body: JSON.stringify({ dish_id: "D0010", operation: "remove" }),
+      });
+      expect(repaired.status).toBe(200);
+    } else {
+      expect(added.status).toBe(403);
+      expect(cart.cart.items).toEqual([]);
+    }
+  });
+
+  it("requires bearer authentication on /mcp", async () => {
     const response = await fetch(`${url}/mcp`);
-    expect(response.status).toBe(501);
+    expect(response.status).toBe(401);
   });
 });

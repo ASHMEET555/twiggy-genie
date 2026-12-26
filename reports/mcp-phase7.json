@@ -1,0 +1,52 @@
+{
+  "client": "@modelcontextprotocol/client 2.6.0",
+  "inspector": "@modelcontextprotocol/inspector 2.21.0 CLI",
+  "transport": "Streamable HTTP",
+  "endpoint": "http://127.0.0.1:3000/mcp",
+  "started_at": "2026-12-26T11:33:33.419Z",
+  "unauthenticated_status": 401,
+  "workflow": {
+    "listed": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "place_order",
+      "track_order",
+      "cancel_order"
+    ],
+    "search_ok": true,
+    "search_count": 8,
+    "menu_safe_description": "South Indian in Bengaluru.",
+    "unsafe_add": {
+      "isError": true,
+      "code": "ALLERGEN_CONFLICT"
+    },
+    "cart_total": 272,
+    "view_total": 272,
+    "place_without_confirmation": {
+      "isError": true
+    },
+    "stale_confirmation": {
+      "isError": true,
+      "code": "CONFIRMATION_STALE"
+    },
+    "placed_status": "PLACED",
+    "tracked_status": "PLACED",
+    "cancelled_status": "CANCELLED",
+    "injection_isolated": true,
+    "confirmation_present": true
+  },
+  "isolation": {
+    "stranger_cart_empty": true
+  },
+  "inspector_cli": {
+    "tools_list_count": 8,
+    "get_menu_restaurant_id": "R085",
+    "get_menu_safe_description": "South Indian in Bengaluru.",
+    "tokens_omitted": true
+  },
+  "listed_exact": true,
+  "finished_at": "2026-12-26T11:33:34.239Z"
+}

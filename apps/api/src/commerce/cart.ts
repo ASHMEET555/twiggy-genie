@@ -155,13 +155,6 @@ export async function mutateCart(
   return withTransaction(async (client) => {
     const profile = await lockProfile(client, userId);
     const cart = await lockActiveCart(client, userId);
-    if (
-      parsed.data.expected_cart_version !== undefined &&
-      parsed.data.expected_cart_version !== cart.version
-    ) {
-      commerceFail(409, "STALE_CART", "Cart version is stale.");
-    }
-
     const replay = await readIdempotency(
       client,
       userId,
@@ -171,6 +164,12 @@ export async function mutateCart(
     );
     if (replay) {
       return replay as CartView;
+    }
+    if (
+      parsed.data.expected_cart_version !== undefined &&
+      parsed.data.expected_cart_version !== cart.version
+    ) {
+      commerceFail(409, "STALE_CART", "Cart version is stale.");
     }
 
     const current = await lockCartItems(client, cart.id);
@@ -279,12 +278,6 @@ export async function resetCart(
   return withTransaction(async (client) => {
     const profile = await lockProfile(client, userId);
     const cart = await lockActiveCart(client, userId);
-    if (
-      parsed.data.expected_cart_version !== undefined &&
-      parsed.data.expected_cart_version !== cart.version
-    ) {
-      commerceFail(409, "STALE_CART", "Cart version is stale.");
-    }
     const input = {
       expected_cart_version: parsed.data.expected_cart_version,
     };
@@ -297,6 +290,12 @@ export async function resetCart(
     );
     if (replay) {
       return replay as CartView;
+    }
+    if (
+      parsed.data.expected_cart_version !== undefined &&
+      parsed.data.expected_cart_version !== cart.version
+    ) {
+      commerceFail(409, "STALE_CART", "Cart version is stale.");
     }
 
     await lockCartItems(client, cart.id);

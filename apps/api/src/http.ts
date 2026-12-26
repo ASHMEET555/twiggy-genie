@@ -26,6 +26,9 @@ import {
   revokeMcpToken,
   signup,
 } from "./auth/service.js";
+import { bindGenieMcpInternalUrl } from "./agent/config.js";
+import { handleChat, handleChatApprove, handleGetConversation } from "./agent/http.js";
+import { createMcpRuntime, type McpRuntime } from "./mcp/http.js";
 
 function requestUrl(url: string | undefined): URL {
   return new URL(url ?? "/", "http://localhost");
@@ -57,9 +60,10 @@ async function requireAuth(
 export async function handle(
   req: import("node:http").IncomingMessage,
   res: import("node:http").ServerResponse,
+  mcp?: McpRuntime,
 ): Promise<void> {
   try {
-    await route(req, res);
+    await route(req, res, mcp);
   } catch (error) {
     if (error instanceof CommerceError) {
       sendJson(res, error.status, error.toBody());
@@ -83,6 +87,7 @@ export async function handle(
 async function route(
   req: import("node:http").IncomingMessage,
   res: import("node:http").ServerResponse,
+  mcp?: McpRuntime,
 ): Promise<void> {
   const method = req.method ?? "GET";
   const parsedUrl = requestUrl(req.url);
@@ -421,14 +426,47 @@ async function route(
     return;
   }
 
+  if (method === "POST" && path === "/api/chat") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    await handleChat(req, res, auth, appOrigin());
+    return;
+  }
+
+  if (method === "POST" && path === "/api/chat/approve") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    await handleChatApprove(req, res, auth, appOrigin());
+    return;
+  }
+
+  const conversationMatch = path.match(/^\/api\/conversations\/([^/]+)$/);
+  if (method === "GET" && conversationMatch) {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    await handleGetConversation(
+      res,
+      auth,
+      decodeURIComponent(conversationMatch[1] ?? ""),
+    );
+    return;
+  }
+
   if (path === REQUIRED_MCP_PATH) {
-    sendJson(res, 501, {
-      ok: false,
-      error: {
-        code: "NOT_IMPLEMENTED",
-        message: "Required judge endpoints are reserved and not implemented yet.",
-      },
-    });
+    if (!mcp) {
+      sendJson(res, 503, {
+        ok: false,
+        error: { code: "TEMPORARY_FAILURE", message: "MCP runtime is unavailable." },
+      });
+      return;
+    }
+    await mcp.handle(req, res);
     return;
   }
 
@@ -436,7 +474,18 @@ async function route(
 }
 
 export function createGenieServer() {
-  return createServer((req, res) => {
-    void handle(req, res);
+  const mcp = createMcpRuntime();
+  const server = createServer((req, res) => {
+    void handle(req, res, mcp);
   });
+  server.on("listening", () => {
+    const address = server.address();
+    if (address && typeof address !== "string") {
+      bindGenieMcpInternalUrl(address.port);
+    }
+  });
+  server.on("close", () => {
+    void mcp.close();
+  });
+  return server;
 }

@@ -82,6 +82,41 @@ async function addDish(url: string, token: string, dishId: string, quantity = 1)
   expect(response.status).toBe(200);
 }
 
+function findCartTotal(
+  dishes: Array<{ id: string; price: number }>,
+  target: number,
+): Array<{ id: string; quantity: number }> | undefined {
+  for (const dish of dishes) {
+    if (target % dish.price === 0) {
+      const quantity = target / dish.price;
+      if (quantity >= 1 && quantity <= 99) {
+        return [{ id: dish.id, quantity }];
+      }
+    }
+  }
+  for (const left of dishes) {
+    for (let leftQty = 1; leftQty <= 99; leftQty += 1) {
+      const remaining = target - left.price * leftQty;
+      if (remaining <= 0) {
+        break;
+      }
+      for (const right of dishes) {
+        if (right.id === left.id || remaining % right.price !== 0) {
+          continue;
+        }
+        const rightQty = remaining / right.price;
+        if (rightQty >= 1 && rightQty <= 99) {
+          return [
+            { id: left.id, quantity: leftQty },
+            { id: right.id, quantity: rightQty },
+          ];
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
 describe("phase 6 checkout and order lifecycle", () => {
   let url = "";
   let close: () => Promise<void> = async () => undefined;
@@ -578,25 +613,104 @@ describe("phase 6 checkout and order lifecycle", () => {
       ORDER BY d.id
       `,
     );
-    const exact = dishes.rows.find(
-      (dish) => 2000 % dish.price === 0 && 2000 / dish.price <= 99,
-    );
-    const over = dishes.rows.find((dish) => {
-      const quantity = Math.ceil(2001 / dish.price);
-      return quantity <= 99 && dish.price * quantity > 2000;
-    });
-    expect(exact ?? over).toBeTruthy();
+    const exact = findCartTotal(dishes.rows, 2000);
+    const over = findCartTotal(dishes.rows, 2001);
+    expect(exact).toBeTruthy();
+    expect(over).toBeTruthy();
 
-    if (exact) {
-      await addDish(url, user.token, exact.id, 2000 / exact.price);
-      const preview = await authFetch(url, user.token, "/api/orders/preview", {
-        method: "POST",
-        body: JSON.stringify({}),
-      });
-      const quote = (await preview.json()) as QuoteBody;
-      expect(quote.total).toBe(2000);
-      expect(quote.requires_high_total_confirmation).toBe(false);
+    for (const line of exact ?? []) {
+      await addDish(url, user.token, line.id, line.quantity);
     }
+    const preview = await authFetch(url, user.token, "/api/orders/preview", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    const quote = (await preview.json()) as QuoteBody;
+    expect(quote.total).toBe(2000);
+    expect(quote.requires_high_total_confirmation).toBe(false);
+    const placed = await authFetch(url, user.token, "/api/orders", {
+      method: "POST",
+      body: JSON.stringify({ confirmation_id: quote.confirmation_id }),
+    });
+    expect(placed.status).toBe(200);
+    expect(((await placed.json()) as OrderBody).total).toBe(2000);
+
+    const highUser = await evalToken(url, {
+      diet: "veg",
+      allergens: [],
+      city: "Bengaluru",
+      budget: 5000,
+    });
+    for (const line of over ?? []) {
+      await addDish(url, highUser.token, line.id, line.quantity);
+    }
+    const overPreview = await authFetch(url, highUser.token, "/api/orders/preview", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    const overQuote = (await overPreview.json()) as QuoteBody;
+    expect(overQuote.total).toBe(2001);
+    expect(overQuote.requires_high_total_confirmation).toBe(true);
+    const blocked = await authFetch(url, highUser.token, "/api/orders", {
+      method: "POST",
+      body: JSON.stringify({ confirmation_id: overQuote.confirmation_id }),
+    });
+    expect(blocked.status).toBe(403);
+    expect(((await blocked.json()) as ErrorBody).error.code).toBe(
+      "HIGH_TOTAL_CONFIRMATION_REQUIRED",
+    );
+    const highPlaced = await authFetch(url, highUser.token, "/api/orders", {
+      method: "POST",
+      body: JSON.stringify({
+        confirmation_id: overQuote.confirmation_id,
+        confirm_high_total: true,
+      }),
+    });
+    expect(highPlaced.status).toBe(200);
+    expect(((await highPlaced.json()) as OrderBody).total).toBe(overQuote.total);
+  });
+
+  it("does not let a budget-override flag bypass an explicit hard cap", async () => {
+    const user = await evalToken(url, {
+      diet: "veg",
+      allergens: [],
+      city: "Bengaluru",
+      budget: 200,
+    });
+    await authFetch(url, user.token, "/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify({
+        dish_id: "D2114",
+        constraints: { max_total: 272, max_total_cmp: "at_most" },
+      }),
+    });
+    const preview = await authFetch(url, user.token, "/api/orders/preview", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    const quote = (await preview.json()) as QuoteBody;
+    expect(quote.requires_budget_override).toBe(true);
+    expect(quote.requires_high_total_confirmation).toBe(false);
+    const missing = await authFetch(url, user.token, "/api/orders", {
+      method: "POST",
+      body: JSON.stringify({ confirmation_id: quote.confirmation_id }),
+    });
+    expect(missing.status).toBe(403);
+    expect(((await missing.json()) as ErrorBody).error.code).toBe(
+      "BUDGET_OVERRIDE_REQUIRED",
+    );
+    const placed = await authFetch(url, user.token, "/api/orders", {
+      method: "POST",
+      body: JSON.stringify({
+        confirmation_id: quote.confirmation_id,
+        confirm_budget_override: true,
+      }),
+    });
+    expect(placed.status).toBe(200);
+    const order = (await placed.json()) as OrderBody;
+    expect(order.order.items.map((item) => item.dish_id)).toEqual(["D2114"]);
+    expect(order.order.items[0]?.quantity).toBe(1);
+    expect(order.total).toBe(272);
   });
 
   it("keeps cancellation races from progressing a cancelled order", async () => {

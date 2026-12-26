@@ -2,7 +2,7 @@
 
 **Revision:** v0.1 (proposed) · 26 December 2026  
 **Companion:** [plan.md](plan.md) — problem analysis, actual dataset findings, research references, and phased implementation.  
-**Status:** target architecture. Phases 1–6 exist: catalogue schema/profiler, Postgres seed, auth/profile, eval token, policy, search, menu, cart, checkout, and the order simulator. MCP judge tools, agent, and deploy are not implemented. Exact organizer-mandated endpoints/tool names are marked **REQUIRED**; other contracts are design choices to freeze with tests in phase 7.
+**Status:** target architecture. Phases 1–8 exist: catalogue schema/profiler, Postgres seed, auth/profile, eval token, policy, search, menu, cart, checkout, the order simulator, authenticated Streamable HTTP `/mcp` with the eight required tools, and the Genie `/api/chat` agent. The web UI and deploy are not implemented. Exact organizer-mandated endpoints/tool names are marked **REQUIRED**; Phase 7 froze the MCP contracts in `packages/contracts`.
 
 ## 1. Architecture goals and invariants
 
@@ -230,8 +230,8 @@ All protected routes use caller identity from middleware; response codes 400 val
 | DELETE /api/auth/mcp-token/:token_id | implemented: revoke own token by nonsecret ID |
 | GET /api/profile | implemented: own profile |
 | PATCH /api/profile | implemented: authenticated profile edits, increment version, invalidate previews |
-| GET /api/restaurants | implemented locally: authenticated catalogue search with policy filters |
-| GET /api/restaurants/:restaurant_id/menu | implemented locally: authenticated safe menu |
+| GET /api/restaurants | implemented: authenticated catalogue search with policy filters |
+| GET /api/restaurants/:restaurant_id/menu | implemented: authenticated safe menu |
 | GET /api/cart | implemented: own current cart snapshot |
 | POST /api/cart/items | implemented: shared add/set/remove/replace operations |
 | POST /api/cart/reset | implemented: clear items and cart constraints, increment version, invalidate previews |
@@ -241,9 +241,9 @@ All protected routes use caller identity from middleware; response codes 400 val
 | GET /api/orders/:order_id | implemented: own tracking and actual events |
 | POST /api/orders/:order_id/cancel | implemented: PLACED/ACCEPTED only; repeated cancel is idempotent |
 | GET /api/orders/:order_id/events | implemented as authorized JSON event polling; SSE remains for the UI phase |
-| POST /api/chat | user message + conversation_id + request_id; streamed agent events |
-| POST /api/chat/approve | explicit UI intent/nonce + conversation_id; equivalent fresh “yes” turn controller; stream result |
-| GET /api/conversations/:id | own persisted chat and pending quote status |
+| POST /api/chat | implemented: user message + conversation_id + request_id; streamed agent events |
+| POST /api/chat/approve | implemented: explicit nonce + conversation_id; equivalent fresh “yes” turn controller; stream result |
+| GET /api/conversations/:id | implemented: own persisted chat and pending quote status |
 
 External REST clients are held to the same domain checks as direct MCP. Web app should use chat controller for Genie checkout; quote and cart displays use authoritative results, not local calculations.
 
@@ -251,7 +251,7 @@ External REST clients are held to the same domain checks as direct MCP. Web app 
 
 Exactly `/mcp` over standard Streamable HTTP. Mount SDK-supported methods on exact route (POST and applicable GET/DELETE behavior by negotiated protocol; stateless transport may return 405 on unsupported SSE/session method per SDK/legacy rules). Do not manually imitate MCP with JSON REST. Authenticate each method before SDK handling. Verify missing/invalid bearer response HTTP 401 and appropriate WWW-Authenticate header. Host/Origin allowlist and request-size rate limits; allow absent Origin for non-browser clients; reject untrusted supplied Origin; use SDK-supported headers, HTTPS externally, check protocol version behavior using real clients. Disable caching of private responses and intermediary buffering where relevant.
 
-SDK v2 `createMcpHandler` / Express adapter builds a fresh server for verified caller context per request; transport only receives identity from trusted auth middleware. SDK manages protocol negotiation, modern and legacy era support [R1–R5]. Use official docs for exact package signatures after pinning. Keep DB state outside transport: no per-token maps in global memory. `tools/list` exposes exactly eight required methods and validates inputs; response contains schema-matching object in `structuredContent` and serialized compatible JSON in text content for older clients. Strictly validate outputs, map domain failures to typed error payload and MCP `isError:true` (also include text fallback; SDK may treat schema differently on error, assert in contract test), not exceptions with stack traces.
+SDK v2 `createMcpHandler` builds a fresh server for verified caller context per request. The production API stays on `node:http` and mounts `toNodeHandler` at exact `/mcp`. Host and Origin checks, bearer verification, body-size limits, and rate limits run before the SDK handler. The factory reads `authInfo.extra.userId` only; tool arguments cannot supply identity. Default stateless legacy serving supports 2025-era clients; unsupported GET/DELETE session methods return 405. `tools/list` exposes exactly eight required methods. Successful results include schema-matching `structuredContent` and JSON text. Domain failures return `isError: true` with `{ok:false,error:{code,message,retryable}}` and no stack traces. Cookie sessions are not accepted on `/mcp`. Eval tokens and minted MCP tokens are accepted as bearers.
 
 ## 7. MCP tools — exact names and proposed JSON contracts
 
@@ -659,7 +659,7 @@ README final checklist:
 | ADR-15 Cancel early only | explicit policy absent from brief, realistic simulator transition | organizer specifies different cancellation window |
 | ADR-16 Provider configurable, Groq 120B baseline | documented tool calling and cost, sequential flow; benchmark against smaller/Gemini | quota/model regression or better measured benchmark |
 
-All ADRs except organizer requirements remain proposals until Phase 1 review. If changed, update plan, architecture, schema/tests and README together. **Do not treat proposed model/API versions, latency or cost goals as observed runtime success.** Completed so far: dataset analysis, research, required-name tracking, starting workspace, Phase 1 catalogue profiling plus MCP/AI dependency spike, Phase 2 schema/seed, Phase 3 auth/profile/eval token, Phase 4 policy/search/menu, Phase 5 transactional cart, and Phase 6 preview/place/track/cancel. Judge MCP tools, agent, evals, deploy, and live benchmarks are not implemented. `POST /api/eval/token` is wired; `/mcp` still returns 501.
+All ADRs except organizer requirements remain proposals until Phase 1 review. If changed, update plan, architecture, schema/tests and README together. **Do not treat proposed model/API versions, latency or cost goals as observed runtime success.** Completed so far: dataset analysis, research, required-name tracking, starting workspace, Phase 1 catalogue profiling plus MCP/AI dependency spike, Phase 2 schema/seed, Phase 3 auth/profile/eval token, Phase 4 policy/search/menu, Phase 5 transactional cart, Phase 6 preview/place/track/cancel, Phase 7 authenticated `/mcp` with the eight required tools, and Phase 8 Genie `/api/chat`. Evals, deploy, and live benchmarks are not implemented.
 
 ### Phase 5–6 implementation notes
 
@@ -669,3 +669,30 @@ All ADRs except organizer requirements remain proposals until Phase 1 review. If
 - Duplicate placement of a consumed confirmation returns the original order for the same user.
 - Simulator catch-up runs on track/list/cancel from persisted planned timestamps. Tests advance an in-process clock; production uses wall time against those stored timestamps.
 - Cookie writes require `idempotency_key`. Bearer writes accept an optional key.
+
+### Phase 7 implementation notes
+
+- `/mcp` is mounted on the existing `node:http` server with official SDK v2 `createMcpHandler` and `toNodeHandler`.
+- Every MCP method requires a bearer token. Cookie-only requests return 401.
+- Tools call `searchRestaurants`, `getMenu`, `mutateCart`, `viewCart`, `previewOrder`, `placeOrder`, `trackOrder`, and `cancelOrder` directly.
+- Search and menu MCP arguments are converted to the same query-parameter parser used by REST.
+- Request bodies are capped at 64 KiB. Host allowlisting uses `MCP_ALLOWED_HOSTS`, loopback names, and the `APP_ORIGIN` hostname. Origin allowlisting uses hostnames from `MCP_ALLOWED_ORIGINS` and `APP_ORIGIN`; absent Origin is allowed.
+- MCP rate limits apply per client IP, then per authenticated user. Forwarded client IPs are trusted only when `TRUST_PROXY=true`.
+- Tool output schemas accept either the success payload or `{ok:false,error:{code,message,retryable}}`.
+- Private MCP responses send `Cache-Control: no-store`.
+
+### Phase 8 implementation notes
+
+- `/api/chat` authenticates the web cookie or bearer, persists conversation/messages, and streams the documented SSE events.
+- Genie mints a short-lived MCP token, stores it encrypted per conversation, and calls `/mcp` over real HTTP with the official SDK client.
+- The model may use search, menu, cart, preview, and track. `place_order` and `cancel_order` stay in the controller.
+- Approval state stores the confirmation ciphertext, hash, cart/profile versions, quote hash, stage, expiry, and a one-use nonce. Model-visible quotes omit the confirmation ID and address label.
+- A fresh later-turn `yes` or `/api/chat/approve` nonce advances budget/high-total stages. Previous yes turns do not count twice.
+- If an order request is specific enough and search returns an eligible dish, the controller can add that grounded dish and preview when the model stops after search.
+- Deterministic tests inject a scripted model adapter. Real-model evidence is `pnpm smoke:genie`.
+
+### Phase 5–7 audit notes
+
+- Identical cart retries replay the stored idempotent result even after the cart version has advanced.
+- Preview/place treat ₹2,000 as below the high-total threshold and ₹2,001 as requiring `confirm_high_total`.
+- Boolean placement flags remain client assertions. Phase 8 binds a fresh user action to the confirmation hash, cart/profile versions, quote hash, stage, and expiry before the controller calls MCP `place_order`.

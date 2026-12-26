@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { SESSION_COOKIE, cookieSecure } from "./config.js";
+import { SESSION_COOKIE, cookieSecure, trustProxy } from "./config.js";
 
 const MAX_BODY_BYTES = 16_384;
 
@@ -91,6 +91,22 @@ export function clearSessionCookieHeader(): string {
   return parts.join("; ");
 }
 
+function firstForwardedIp(value: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const first = raw?.split(",")[0]?.trim();
+  return first && first.length > 0 ? first : undefined;
+}
+
 export function clientIp(req: IncomingMessage): string {
+  if (trustProxy()) {
+    const forwarded = firstForwardedIp(req.headers["x-forwarded-for"]);
+    if (forwarded) {
+      return forwarded;
+    }
+    const realIp = firstForwardedIp(req.headers["x-real-ip"]);
+    if (realIp) {
+      return realIp;
+    }
+  }
   return req.socket.remoteAddress ?? "unknown";
 }
