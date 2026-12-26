@@ -28,3 +28,20 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
 export type Diet = (typeof DIETS)[number];
+
+export {
+  ALLERGENS,
+  CITIES,
+  VEG_TYPES,
+  dishRecordSchema,
+  intentRecordSchema,
+  restaurantRecordSchema,
+  type Allergen,
+  type City,
+  type DishRecord,
+  type IntentRecord,
+  type IsolatedRestaurantRecord,
+  type RestaurantRecord,
+  type SafeRestaurantView,
+  type VegType,
+} from "./catalogue.js";
