@@ -14,12 +14,16 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "data:profile": "tsx scripts/profile-data.ts",
+    "spike:mcp": "pnpm --filter @twiggy/api exec tsx src/spike-mcp.ts",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
+    "@twiggy/api": "workspace:*",
     "@twiggy/contracts": "workspace:*",
+    "@twiggy/core": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "prettier": "catalog:",

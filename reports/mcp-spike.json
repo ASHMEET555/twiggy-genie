@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "sdk": {
+    "server": "@modelcontextprotocol/server@2.6.0",
+    "express": "@modelcontextprotocol/express@2.0.3",
+    "node": "@modelcontextprotocol/node@2.1.3",
+    "client": "@modelcontextprotocol/client@2.6.0"
+  },
+  "transport": {
+    "listed": ["spike_ping"],
+    "called": "pong:phase1",
+    "legacy_listed": ["spike_ping"]
+  },
+  "ai": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b",
+    "generateText_imported": true,
+    "live_call": false,
+    "live_call_reason": "Phase 1 spike only verifies provider import. No GROQ_API_KEY live call was required."
+  },
+  "notes": [
+    "Throwaway tool spike_ping is not a Twiggy judge tool.",
+    "Production /mcp still returns 501 until Phase 7.",
+    "Modern auto negotiation and legacy client mode both listed the spike tool."
+  ]
+}
