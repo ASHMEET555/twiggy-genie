@@ -1,0 +1,30 @@
+/** Organizer-fixed identifiers. Do not rename. */
+export const REQUIRED_EVAL_TOKEN_PATH = "/api/eval/token" as const;
+export const REQUIRED_MCP_PATH = "/mcp" as const;
+
+export const REQUIRED_MCP_TOOLS = [
+  "search_restaurants",
+  "get_menu",
+  "add_to_cart",
+  "view_cart",
+  "preview_order",
+  "place_order",
+  "track_order",
+  "cancel_order",
+] as const;
+
+export type RequiredMcpTool = (typeof REQUIRED_MCP_TOOLS)[number];
+
+export const ORDER_STATUSES = [
+  "PLACED",
+  "ACCEPTED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "CANCELLED",
+] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
+export type Diet = (typeof DIETS)[number];

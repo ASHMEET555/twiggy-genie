@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+data/
+dist/
+coverage/
+docs/plan-original.md
+ARCHITECTURE.md
+docs/BRIEF.md
