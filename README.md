@@ -2,7 +2,7 @@
 
 Safe conversational food ordering over MCP. The language model interprets the request; the commerce service decides what may happen.
 
-**Status:** Phases 1–2 complete. Catalogue integrity, profiler reports, Postgres schema, and deterministic seed are in place. Commerce, MCP tools, Genie chat, evals, and deploy are not implemented yet.
+**Status:** Phases 1–3 complete. Catalogue seed, auth, profile, and `POST /api/eval/token` work locally. Commerce search/cart/checkout, MCP tools, Genie chat, evals, and deploy are not implemented yet.
 
 Challenge brief: [docs/BRIEF.md](docs/BRIEF.md)  
 Working plan: [plan.md](plan.md)  
@@ -12,18 +12,18 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 
 These identifiers are fixed by the brief and tracked from the first commit.
 
-| Kind         | Exact name             | Status  |
-| ------------ | ---------------------- | ------- |
-| Eval token   | `POST /api/eval/token` | pending |
-| MCP endpoint | `/mcp`                 | pending |
-| Tool         | `search_restaurants`   | pending |
-| Tool         | `get_menu`             | pending |
-| Tool         | `add_to_cart`          | pending |
-| Tool         | `view_cart`            | pending |
-| Tool         | `preview_order`        | pending |
-| Tool         | `place_order`          | pending |
-| Tool         | `track_order`          | pending |
-| Tool         | `cancel_order`         | pending |
+| Kind         | Exact name             | Status      |
+| ------------ | ---------------------- | ----------- |
+| Eval token   | `POST /api/eval/token` | implemented |
+| MCP endpoint | `/mcp`                 | pending     |
+| Tool         | `search_restaurants`   | pending     |
+| Tool         | `get_menu`             | pending     |
+| Tool         | `add_to_cart`          | pending     |
+| Tool         | `view_cart`            | pending     |
+| Tool         | `preview_order`        | pending     |
+| Tool         | `place_order`          | pending     |
+| Tool         | `track_order`          | pending     |
+| Tool         | `cancel_order`         | pending     |
 
 Eval token request:
 
@@ -52,6 +52,7 @@ cp .env.example .env
 docker compose up -d db
 pnpm db:migrate
 pnpm db:seed
+pnpm db:seed-demo
 pnpm typecheck
 pnpm test
 pnpm data:profile
@@ -68,9 +69,11 @@ The current `pnpm dev` process starts the API on `PORT` (default 3000) with:
 - `GET /health/live` — process is up
 - `GET /health/ready` — database migrated and seeded (`120` restaurants, `3000` dishes, `6` city centroids)
 
-`POST /api/eval/token` and `/mcp` are reserved and currently return `501`.
+`POST /api/eval/token` is implemented and returns `{"token":"..."}`. `/mcp` remains reserved and currently returns `501`.
 
 `pnpm data:profile` validates the catalogue and writes `reports/data-profile.json` plus `reports/data-profile.md`. `pnpm spike:mcp` runs a throwaway MCP transport check; it is not the judge `/mcp` server.
+
+Auth routes now available: `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/profile`, `PATCH /api/profile`, `POST /api/auth/mcp-token`, `DELETE /api/auth/mcp-token/:token_id`.
 
 MCP Inspector and eval commands will be added in later phases. Do not treat the current server as a working commerce or MCP server.
 
@@ -103,6 +106,8 @@ Copy [`.env.example`](.env.example) to `.env`. Never commit `.env`.
 | `MCP_INTERNAL_URL`                                | same-process MCP URL for Genie                   |
 | `MCP_ALLOWED_ORIGINS` / `MCP_ALLOWED_HOSTS`       | MCP Host/Origin allowlist                        |
 | `ENABLE_EVAL_TOKEN`                               | keep `true` for judge sandbox                    |
+| `EVAL_RATE_LIMIT_PER_MIN`                         | eval-token requests allowed per IP per minute    |
+| `DEMO_EMAIL` / `DEMO_PASSWORD`                    | sandbox demo login used by `pnpm db:seed-demo`   |
 | `*_TTL_SECONDS`                                   | token and confirmation lifetimes                 |
 | `APP_ENCRYPTION_KEY`                              | replace with a random secret before real auth    |
 | `DEFAULT_BUDGET_INR` / `HIGH_TOTAL_THRESHOLD_INR` | budget defaults; high-total threshold stays 2000 |
@@ -113,13 +118,26 @@ Copy [`.env.example`](.env.example) to `.env`. Never commit `.env`.
 
 ## Test logins
 
-No demo users exist yet. Catalogue seed does not create accounts. After auth lands, this section will list sandbox-only credentials and the exact eval-token curl. Until then there is no login.
+Sandbox demo login, created only by `pnpm db:seed-demo`:
+
+- Email: `demo@example.test`
+- Password: `twiggy-demo`
+
+These credentials are local/sandbox only. Catalogue seed still does not create users.
+
+Eval token:
+
+```bash
+curl -s -X POST http://127.0.0.1:3000/api/eval/token -H "Content-Type: application/json" -d "{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"city\":\"Bengaluru\",\"budget\":500}"
+```
+
+Each successful call returns a new `{"token":"..."}` for a fresh isolated eval user.
 
 ## Feature status
 
 | ID    | Feature                                                      | Status  |
 | ----- | ------------------------------------------------------------ | ------- |
-| M1    | Auth and profile                                             | pending |
+| M1    | Auth and profile                                             | done    |
 | M2    | Commerce API, filters, ETA, lifecycle, closed restaurants    | pending |
 | M3    | MCP server, eight tools, confirmation id                     | pending |
 | M4    | Genie agent, multi-turn, clarification, confirm before order | pending |
@@ -142,12 +160,13 @@ No eval run has been executed. This section will record model, date, commit, tas
 | 2026-12-26 | Cursor agent (Composer) | Rewrote working plan without process gates; added starting workspace, `.env.example`, dataset copy, and progress tracking                            | Local `pnpm install`, `typecheck`, `test`, `lint`, and `format:check` passed                                                                                                      |
 | 2026-12-26 | Cursor agent (Composer) | Implemented Phase 1: catalogue schema freeze, aliases, description isolation, deterministic profiler, MCP v2 transport spike, AI SDK provider import | `pnpm data:profile` exited 0 with 120/3000/40 and CSV parity; `pnpm spike:mcp` listed and called `spike_ping` in modern and legacy modes; `pnpm test` 10/10                       |
 | 2026-12-26 | Cursor agent (Composer) | Implemented Phase 2: Postgres schema, migrations, transaction helper, idempotent catalogue seed, city centroids, DB-backed readiness                 | Clean volume `pnpm db:migrate` + `pnpm db:seed` produced 120/3000/6; repeated seed stayed stable; `pnpm test` 20/20; live `GET /health/ready` 200; reserved judge paths still 501 |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 3: Argon2id signup/login/logout, profile GET/PATCH, eval token isolation, demo seed, CSRF cookie checks                            | `pnpm test` 25/25; live eval token 200 with distinct users; unauthenticated profile 401; invalid eval diet 400; `/mcp` still 501                                                  |
 
 ## Known limitations
 
 - This is a simulator: no payments, restaurant dispatch, or real delivery.
-- The current server exposes health checks only. Commerce REST, eval token, and `/mcp` are not implemented.
+- Commerce search/cart/checkout and `/mcp` tools are not implemented yet.
 - Phase 1 spike tool `spike_ping` is throwaway evidence only and is not exposed by the API.
-- Schema tables for auth, carts, and orders exist, but signup, carts, checkout, and MCP tools do not.
-- Phase 2 was validated on local Docker Postgres, including a wiped volume. There is no separate staging deploy yet.
-- Test logins, eval results, and a live URL are not available yet.
+- Cart, order, and conversation tables exist, but cart/checkout APIs do not.
+- Phase 2 and Phase 3 were validated on local Docker Postgres. There is no separate staging deploy yet.
+- Eval results and a live URL are not available yet.

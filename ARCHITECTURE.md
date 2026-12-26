@@ -2,7 +2,7 @@
 
 **Revision:** v0.1 (proposed) · 26 December 2026  
 **Companion:** [plan.md](plan.md) — problem analysis, actual dataset findings, research references, and phased implementation.  
-**Status:** target architecture. Phases 1–2 exist: catalogue schema/profiler, Postgres migrations, and deterministic seed. Commerce, MCP judge tools, agent, and deploy are not implemented. Exact organizer-mandated endpoints/tool names are marked **REQUIRED**; other contracts are design choices to freeze with tests in phase 7.
+**Status:** target architecture. Phases 1–3 exist: catalogue schema/profiler, Postgres seed, auth/profile, and `POST /api/eval/token`. Commerce, MCP judge tools, agent, and deploy are not implemented. Exact organizer-mandated endpoints/tool names are marked **REQUIRED**; other contracts are design choices to freeze with tests in phase 7.
 
 ## 1. Architecture goals and invariants
 
@@ -223,13 +223,13 @@ All protected routes use caller identity from middleware; response codes 400 val
 |---|---|
 | GET /health/live | process health |
 | GET /health/ready | implemented: migrated schema plus 120 restaurants, 3000 dishes, 6 centroids; no secrets |
-| POST /api/auth/signup | email/password/profile; create user in transaction |
-| POST /api/auth/login | verify credentials, set secure cookie |
-| POST /api/auth/logout | revoke session |
-| POST /api/auth/mcp-token | mint scoped token for user to connect external host |
-| DELETE /api/auth/mcp-token/:token_id | revoke own token by nonsecret ID |
-| GET /api/profile | own profile |
-| PATCH /api/profile | authenticated profile edits/validation, increment version |
+| POST /api/auth/signup | implemented: email/password/profile; create user in transaction |
+| POST /api/auth/login | implemented: verify credentials, set HttpOnly cookie |
+| POST /api/auth/logout | implemented: revoke session |
+| POST /api/auth/mcp-token | implemented: mint scoped token for user to connect external host |
+| DELETE /api/auth/mcp-token/:token_id | implemented: revoke own token by nonsecret ID |
+| GET /api/profile | implemented: own profile |
+| PATCH /api/profile | implemented: authenticated profile edits, increment version, invalidate previews |
 | GET /api/restaurants | catalogue search (same filter semantics) |
 | GET /api/restaurants/:restaurant_id/menu | menu |
 | GET /api/cart | own current cart snapshot |
@@ -659,4 +659,4 @@ README final checklist:
 | ADR-15 Cancel early only | explicit policy absent from brief, realistic simulator transition | organizer specifies different cancellation window |
 | ADR-16 Provider configurable, Groq 120B baseline | documented tool calling and cost, sequential flow; benchmark against smaller/Gemini | quota/model regression or better measured benchmark |
 
-All ADRs except organizer requirements remain proposals until Phase 1 review. If changed, update plan, architecture, schema/tests and README together. **Do not treat proposed model/API versions, latency or cost goals as observed runtime success.** Completed so far: dataset analysis, research, required-name tracking, starting workspace, Phase 1 catalogue profiling plus MCP/AI dependency spike, and Phase 2 schema/seed. Commerce, judge MCP tools, agent, evals, deploy, and live benchmarks are not implemented. `GET /health/live` and `GET /health/ready` are wired; `POST /api/eval/token` and `/mcp` still return 501.
+All ADRs except organizer requirements remain proposals until Phase 1 review. If changed, update plan, architecture, schema/tests and README together. **Do not treat proposed model/API versions, latency or cost goals as observed runtime success.** Completed so far: dataset analysis, research, required-name tracking, starting workspace, Phase 1 catalogue profiling plus MCP/AI dependency spike, Phase 2 schema/seed, and Phase 3 auth/profile/eval token. Commerce, judge MCP tools, agent, evals, deploy, and live benchmarks are not implemented. `POST /api/eval/token` is wired; `/mcp` still returns 501.
