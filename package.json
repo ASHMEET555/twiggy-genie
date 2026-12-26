@@ -7,9 +7,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @twiggy/api dev",
+    "dev": "pnpm --parallel --filter @twiggy/api --filter @twiggy/web run dev",
+    "dev:api": "pnpm --filter @twiggy/api dev",
+    "dev:web": "pnpm --filter @twiggy/web dev",
     "build": "pnpm -r --if-present build",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter @twiggy/web typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -17,6 +19,8 @@
     "data:profile": "tsx scripts/profile-data.ts",
     "spike:mcp": "pnpm --filter @twiggy/api exec tsx src/spike-mcp.ts",
     "smoke:genie": "tsx scripts/smoke-genie.ts",
+    "evals": "tsx scripts/run-evals.ts",
+    "test:e2e": "playwright test",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:migrate": "tsx scripts/db-migrate.ts",
@@ -25,6 +29,7 @@
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
+    "@playwright/test": "^1.66.1",
     "@twiggy/api": "workspace:*",
     "@twiggy/contracts": "workspace:*",
     "@twiggy/core": "workspace:*",

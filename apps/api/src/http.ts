@@ -1,7 +1,15 @@
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { REQUIRED_EVAL_TOKEN_PATH, REQUIRED_MCP_PATH } from "@twiggy/contracts";
-import { checkDatabaseReady } from "@twiggy/db";
-import { appOrigin, evalTokenEnabled } from "./auth/config.js";
+import { dirname, extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  ALLERGENS,
+  CITIES,
+  REQUIRED_EVAL_TOKEN_PATH,
+  REQUIRED_MCP_PATH,
+} from "@twiggy/contracts";
+import { checkDatabaseReady, query } from "@twiggy/db";
+import { evalTokenEnabled, originAllowed } from "./auth/config.js";
 import { mutateCart, resetCart, viewCart } from "./commerce/cart.js";
 import { getMenu, searchRestaurants } from "./commerce/catalogue.js";
 import { placeOrder, previewOrder } from "./commerce/checkout.js";
@@ -21,13 +29,19 @@ import {
   getProfile,
   login,
   logout,
+  listMcpTokens,
   mintMcpToken,
   patchProfile,
   revokeMcpToken,
   signup,
 } from "./auth/service.js";
 import { bindGenieMcpInternalUrl } from "./agent/config.js";
-import { handleChat, handleChatApprove, handleGetConversation } from "./agent/http.js";
+import {
+  handleChat,
+  handleChatApprove,
+  handleGetConversation,
+  handleListConversations,
+} from "./agent/http.js";
 import { createMcpRuntime, type McpRuntime } from "./mcp/http.js";
 
 function requestUrl(url: string | undefined): URL {
@@ -39,7 +53,7 @@ function csrfOk(req: import("node:http").IncomingMessage, auth: AuthUser): boole
     return true;
   }
   const origin = req.headers.origin;
-  return origin === appOrigin();
+  return originAllowed(typeof origin === "string" ? origin : undefined);
 }
 
 async function requireAuth(
@@ -181,6 +195,54 @@ async function route(
     }
     await logout(auth.tokenHash);
     sendJson(res, 200, { ok: true }, { "set-cookie": clearSessionCookieHeader() });
+    return;
+  }
+
+  if (method === "GET" && path === "/api/meta") {
+    const centroids = await query<{ city: string; lat: number; lng: number }>(
+      "SELECT city, lat, lng FROM city_centroids ORDER BY city",
+    );
+    const cuisines = await query<{ cuisine: string }>(
+      "SELECT DISTINCT cuisine FROM restaurants ORDER BY cuisine",
+    );
+    sendJson(res, 200, {
+      cities: CITIES.map((name) => {
+        const row = centroids.rows.find((item) => item.city === name);
+        return {
+          name,
+          lat: row?.lat ?? 0,
+          lng: row?.lng ?? 0,
+        };
+      }),
+      cuisines: cuisines.rows.map((row) => row.cuisine),
+      allergens: [...ALLERGENS],
+      diets: ["veg", "jain", "eggetarian", "nonveg"],
+    });
+    return;
+  }
+
+  if (method === "GET" && path === "/api/evals/latest") {
+    const reportPath = resolve(REPO_ROOT, "reports/evals-latest.json");
+    if (!existsSync(reportPath)) {
+      sendJson(res, 404, {
+        ok: false,
+        error: {
+          code: "NOT_FOUND",
+          message: "No eval run has been recorded yet.",
+        },
+      });
+      return;
+    }
+    sendJson(res, 200, JSON.parse(readFileSync(reportPath, "utf8")) as unknown);
+    return;
+  }
+
+  if (method === "GET" && path === "/api/auth/mcp-token") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    sendJson(res, 200, { tokens: await listMcpTokens(auth.userId) });
     return;
   }
 
@@ -431,7 +493,7 @@ async function route(
     if (!auth) {
       return;
     }
-    await handleChat(req, res, auth, appOrigin());
+    await handleChat(req, res, auth);
     return;
   }
 
@@ -440,7 +502,16 @@ async function route(
     if (!auth) {
       return;
     }
-    await handleChatApprove(req, res, auth, appOrigin());
+    await handleChatApprove(req, res, auth);
+    return;
+  }
+
+  if (method === "GET" && path === "/api/conversations") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    await handleListConversations(res, auth);
     return;
   }
 
@@ -470,7 +541,64 @@ async function route(
     return;
   }
 
+  if (method === "GET" && serveWebApp(path, res)) {
+    return;
+  }
+
   sendJson(res, 404, { ok: false, error: { code: "NOT_FOUND" } });
+}
+
+function resolveRepoRoot(): string {
+  const fromModule = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+  if (existsSync(resolve(fromModule, "reports"))) {
+    return fromModule;
+  }
+  return process.cwd();
+}
+
+const REPO_ROOT = resolveRepoRoot();
+const WEB_DIST = resolve(REPO_ROOT, "apps/web/dist");
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+  ".json": "application/json",
+  ".ico": "image/x-icon",
+};
+
+function serveWebApp(path: string, res: import("node:http").ServerResponse): boolean {
+  if ((process.env.SERVE_WEB ?? "false") !== "true") {
+    return false;
+  }
+  if (!existsSync(join(WEB_DIST, "index.html"))) {
+    return false;
+  }
+  if (
+    path.startsWith("/api") ||
+    path.startsWith("/mcp") ||
+    path.startsWith("/health")
+  ) {
+    return false;
+  }
+  const relative = path === "/" ? "index.html" : path.replace(/^\/+/, "");
+  const candidate = normalize(join(WEB_DIST, relative));
+  if (!candidate.startsWith(WEB_DIST)) {
+    return false;
+  }
+  const file =
+    existsSync(candidate) && statSync(candidate).isFile()
+      ? candidate
+      : join(WEB_DIST, "index.html");
+  res.writeHead(200, {
+    "content-type": MIME[extname(file)] ?? "application/octet-stream",
+    "cache-control": file.endsWith("index.html")
+      ? "no-store"
+      : "public, max-age=31536000",
+  });
+  createReadStream(file).pipe(res);
+  return true;
 }
 
 export function createGenieServer() {

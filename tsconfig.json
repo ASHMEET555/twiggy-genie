@@ -5,7 +5,7 @@
     "types": ["node"]
   },
   "include": [
-    "apps/**/*.ts",
+    "apps/api/**/*.ts",
     "packages/**/*.ts",
     "scripts/**/*.ts",
     "tests/**/*.ts",
