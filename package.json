@@ -17,13 +17,16 @@
     "data:profile": "tsx scripts/profile-data.ts",
     "spike:mcp": "pnpm --filter @twiggy/api exec tsx src/spike-mcp.ts",
     "db:up": "docker compose up -d db",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "db:migrate": "tsx scripts/db-migrate.ts",
+    "db:seed": "tsx scripts/db-seed.ts"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
     "@twiggy/api": "workspace:*",
     "@twiggy/contracts": "workspace:*",
     "@twiggy/core": "workspace:*",
+    "@twiggy/db": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "prettier": "catalog:",
