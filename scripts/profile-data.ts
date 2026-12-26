@@ -27,7 +27,7 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DATA_DIR = join(ROOT, "data", "twiggy_genie_v1");
-const REPORT_DIR = join(ROOT, "reports");
+const REPORT_DIR = process.env.PROFILE_REPORT_DIR ?? join(ROOT, "reports");
 
 const EXPECTED_CHECKSUMS = {
   "restaurants.json":
