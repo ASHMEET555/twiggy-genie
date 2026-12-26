@@ -15,7 +15,14 @@ export function genieMcpInternalUrl(): string {
   if (boundMcpUrl) {
     return boundMcpUrl;
   }
-  return process.env.MCP_INTERNAL_URL ?? `http://127.0.0.1:3000${REQUIRED_MCP_PATH}`;
+  if (process.env.MCP_INTERNAL_URL) {
+    return process.env.MCP_INTERNAL_URL;
+  }
+  const vercelHost = process.env.VERCEL_URL?.trim();
+  if (vercelHost) {
+    return `https://${vercelHost}${REQUIRED_MCP_PATH}`;
+  }
+  return `http://127.0.0.1:3000${REQUIRED_MCP_PATH}`;
 }
 
 export function bindGenieMcpInternalUrl(port: number): void {

@@ -1,4 +1,4 @@
-import { appOrigin } from "../auth/config.js";
+import { appOrigin, hostedOrigins } from "../auth/config.js";
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -33,10 +33,23 @@ function hostnameFromOrigin(value: string): string | undefined {
   }
 }
 
+function hostedHostnames(): string[] {
+  return hostedOrigins()
+    .map((origin) => hostnameFromOrigin(origin))
+    .filter((value): value is string => Boolean(value));
+}
+
 export function mcpAllowedHosts(): string[] {
   const configured = splitList(process.env.MCP_ALLOWED_HOSTS);
   const appHost = hostnameFromOrigin(appOrigin());
-  return [...new Set([...LOCAL_HOSTS, ...configured, ...(appHost ? [appHost] : [])])];
+  return [
+    ...new Set([
+      ...LOCAL_HOSTS,
+      ...configured,
+      ...hostedHostnames(),
+      ...(appHost ? [appHost] : []),
+    ]),
+  ];
 }
 
 export function mcpAllowedOriginHostnames(): string[] {
@@ -44,5 +57,12 @@ export function mcpAllowedOriginHostnames(): string[] {
     .map((entry) => hostnameFromOrigin(entry) ?? entry)
     .filter(Boolean);
   const appHost = hostnameFromOrigin(appOrigin());
-  return [...new Set([...LOCAL_HOSTS, ...configured, ...(appHost ? [appHost] : [])])];
+  return [
+    ...new Set([
+      ...LOCAL_HOSTS,
+      ...configured,
+      ...hostedHostnames(),
+      ...(appHost ? [appHost] : []),
+    ]),
+  ];
 }

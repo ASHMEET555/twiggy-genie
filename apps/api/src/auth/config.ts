@@ -4,6 +4,41 @@ export function appOrigin(): string {
   return process.env.APP_ORIGIN ?? "http://localhost:3000";
 }
 
+export function webOrigin(): string {
+  return process.env.WEB_ORIGIN ?? "http://localhost:5173";
+}
+
+export function hostedOrigins(): string[] {
+  return [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]
+    .filter((value): value is string => Boolean(value && value.trim()))
+    .map((value) => (value.startsWith("http") ? value : `https://${value}`));
+}
+
+export function originAllowed(origin: string | undefined): boolean {
+  if (typeof origin !== "string" || origin.length === 0) {
+    return false;
+  }
+  if (origin === appOrigin() || origin === webOrigin()) {
+    return true;
+  }
+  if (hostedOrigins().includes(origin)) {
+    return true;
+  }
+  if ((process.env.NODE_ENV ?? "development") === "production") {
+    return false;
+  }
+  return (
+    origin === "http://localhost:5173" ||
+    origin === "http://127.0.0.1:5173" ||
+    origin === "http://localhost:3000" ||
+    origin === "http://127.0.0.1:3000"
+  );
+}
+
 export function evalTokenEnabled(): boolean {
   return (process.env.ENABLE_EVAL_TOKEN ?? "true") === "true";
 }
@@ -28,7 +63,7 @@ export function cookieSecure(): boolean {
 }
 
 export function trustProxy(): boolean {
-  return (process.env.TRUST_PROXY ?? "false") === "true";
+  return (process.env.TRUST_PROXY ?? "false") === "true" || process.env.VERCEL === "1";
 }
 
 export function evalGlobalRateLimitPerMinute(): number {
