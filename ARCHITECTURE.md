@@ -2,7 +2,7 @@
 
 **Revision:** v0.1 (proposed) · 26 December 2026  
 **Companion:** [plan.md](plan.md) — problem analysis, actual dataset findings, research references, and phased implementation.  
-**Status:** target architecture. Phases 1–4 exist: catalogue schema/profiler, Postgres seed, auth/profile, eval token, policy, search, and menu. Cart, checkout, MCP judge tools, agent, and deploy are not implemented. Exact organizer-mandated endpoints/tool names are marked **REQUIRED**; other contracts are design choices to freeze with tests in phase 7.
+**Status:** target architecture. Phases 1–6 exist: catalogue schema/profiler, Postgres seed, auth/profile, eval token, policy, search, menu, cart, checkout, and the order simulator. MCP judge tools, agent, and deploy are not implemented. Exact organizer-mandated endpoints/tool names are marked **REQUIRED**; other contracts are design choices to freeze with tests in phase 7.
 
 ## 1. Architecture goals and invariants
 
@@ -232,15 +232,15 @@ All protected routes use caller identity from middleware; response codes 400 val
 | PATCH /api/profile | implemented: authenticated profile edits, increment version, invalidate previews |
 | GET /api/restaurants | implemented locally: authenticated catalogue search with policy filters |
 | GET /api/restaurants/:restaurant_id/menu | implemented locally: authenticated safe menu |
-| GET /api/cart | own current cart snapshot |
-| POST /api/cart/items | same shared add/set/remove/replace operations |
-| POST /api/cart/reset | deliberate clear/new draft with expected version, invalidate previews, no hidden reset from agent |
-| POST /api/orders/preview | shared preview transaction |
-| POST /api/orders | shared placement rules; confirmation required |
-| GET /api/orders | own order history |
-| GET /api/orders/:order_id | own tracking and actual events |
-| POST /api/orders/:order_id/cancel | same cancellation state guard |
-| GET /api/orders/:order_id/events | authorized SSE status stream; polling fallback |
+| GET /api/cart | implemented: own current cart snapshot |
+| POST /api/cart/items | implemented: shared add/set/remove/replace operations |
+| POST /api/cart/reset | implemented: clear items and cart constraints, increment version, invalidate previews |
+| POST /api/orders/preview | implemented: shared preview transaction; no order is created |
+| POST /api/orders | implemented: shared placement rules; confirmation required |
+| GET /api/orders | implemented: own order history with simulator catch-up |
+| GET /api/orders/:order_id | implemented: own tracking and actual events |
+| POST /api/orders/:order_id/cancel | implemented: PLACED/ACCEPTED only; repeated cancel is idempotent |
+| GET /api/orders/:order_id/events | implemented as authorized JSON event polling; SSE remains for the UI phase |
 | POST /api/chat | user message + conversation_id + request_id; streamed agent events |
 | POST /api/chat/approve | explicit UI intent/nonce + conversation_id; equivalent fresh “yes” turn controller; stream result |
 | GET /api/conversations/:id | own persisted chat and pending quote status |
@@ -659,4 +659,13 @@ README final checklist:
 | ADR-15 Cancel early only | explicit policy absent from brief, realistic simulator transition | organizer specifies different cancellation window |
 | ADR-16 Provider configurable, Groq 120B baseline | documented tool calling and cost, sequential flow; benchmark against smaller/Gemini | quota/model regression or better measured benchmark |
 
-All ADRs except organizer requirements remain proposals until Phase 1 review. If changed, update plan, architecture, schema/tests and README together. **Do not treat proposed model/API versions, latency or cost goals as observed runtime success.** Completed so far: dataset analysis, research, required-name tracking, starting workspace, Phase 1 catalogue profiling plus MCP/AI dependency spike, Phase 2 schema/seed, Phase 3 auth/profile/eval token, and local Phase 4 policy/search/menu. Cart, checkout, judge MCP tools, agent, evals, deploy, and live benchmarks are not implemented. `POST /api/eval/token` is wired; `/mcp` still returns 501.
+All ADRs except organizer requirements remain proposals until Phase 1 review. If changed, update plan, architecture, schema/tests and README together. **Do not treat proposed model/API versions, latency or cost goals as observed runtime success.** Completed so far: dataset analysis, research, required-name tracking, starting workspace, Phase 1 catalogue profiling plus MCP/AI dependency spike, Phase 2 schema/seed, Phase 3 auth/profile/eval token, Phase 4 policy/search/menu, Phase 5 transactional cart, and Phase 6 preview/place/track/cancel. Judge MCP tools, agent, evals, deploy, and live benchmarks are not implemented. `POST /api/eval/token` is wired; `/mcp` still returns 501.
+
+### Phase 5–6 implementation notes
+
+- Cart and order services live in `apps/api/src/commerce` and do not depend on HTTP. REST adapters call those services.
+- Writes lock profile → active cart → cart items → catalogue rows in ID order. Placement then locks the confirmation row.
+- Confirmation secrets are 32-byte base64url values. Only the SHA-256 hash is stored. Preview never inserts an order.
+- Duplicate placement of a consumed confirmation returns the original order for the same user.
+- Simulator catch-up runs on track/list/cancel from persisted planned timestamps. Tests advance an in-process clock; production uses wall time against those stored timestamps.
+- Cookie writes require `idempotency_key`. Bearer writes accept an optional key.

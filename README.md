@@ -2,7 +2,7 @@
 
 Safe conversational food ordering over MCP. The language model interprets the request; the commerce service decides what may happen.
 
-**Status:** Phases 1–4 complete. Catalogue seed, auth, profile, eval token, policy, search, and menu work. Cart/checkout, MCP tools, Genie chat, evals, and deploy are not implemented yet.
+**Status:** Phases 1–6 complete. Catalogue seed, auth, profile, eval token, policy, search, menu, cart, checkout, and the order simulator work over REST. MCP tools, Genie chat, evals, and deploy are not implemented yet.
 
 Challenge brief: [docs/BRIEF.md](docs/BRIEF.md)  
 Working plan: [plan.md](plan.md)  
@@ -12,18 +12,18 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 
 These identifiers are fixed by the brief and tracked from the first commit.
 
-| Kind         | Exact name             | Status      |
-| ------------ | ---------------------- | ----------- |
-| Eval token   | `POST /api/eval/token` | implemented |
-| MCP endpoint | `/mcp`                 | pending     |
-| Tool         | `search_restaurants`   | pending     |
-| Tool         | `get_menu`             | pending     |
-| Tool         | `add_to_cart`          | pending     |
-| Tool         | `view_cart`            | pending     |
-| Tool         | `preview_order`        | pending     |
-| Tool         | `place_order`          | pending     |
-| Tool         | `track_order`          | pending     |
-| Tool         | `cancel_order`         | pending     |
+| Kind         | Exact name             | Status                  |
+| ------------ | ---------------------- | ----------------------- |
+| Eval token   | `POST /api/eval/token` | implemented             |
+| MCP endpoint | `/mcp`                 | pending                 |
+| Tool         | `search_restaurants`   | REST ready; MCP pending |
+| Tool         | `get_menu`             | REST ready; MCP pending |
+| Tool         | `add_to_cart`          | REST ready; MCP pending |
+| Tool         | `view_cart`            | REST ready; MCP pending |
+| Tool         | `preview_order`        | REST ready; MCP pending |
+| Tool         | `place_order`          | REST ready; MCP pending |
+| Tool         | `track_order`          | REST ready; MCP pending |
+| Tool         | `cancel_order`         | REST ready; MCP pending |
 
 Eval token request:
 
@@ -69,7 +69,7 @@ The current `pnpm dev` process starts the API on `PORT` (default 3000) with:
 - `GET /health/live` — process is up
 - `GET /health/ready` — database migrated and seeded (`120` restaurants, `3000` dishes, `6` city centroids)
 
-`POST /api/eval/token` is implemented and returns `{"token":"..."}`. Authenticated `GET /api/restaurants` and `GET /api/restaurants/:restaurant_id/menu` return policy-filtered catalogue results. `/mcp` remains reserved and currently returns `501`.
+`POST /api/eval/token` is implemented and returns `{"token":"..."}`. Authenticated catalogue, cart, and order REST routes are available. `/mcp` remains reserved and currently returns `501`.
 
 `pnpm data:profile` validates the catalogue and writes `reports/data-profile.json` plus `reports/data-profile.md`. `pnpm spike:mcp` runs a throwaway MCP transport check; it is not the judge `/mcp` server.
 
@@ -77,7 +77,26 @@ Auth routes now available: `POST /api/auth/signup`, `POST /api/auth/login`, `POS
 
 Catalogue routes now available: `GET /api/restaurants`, `GET /api/restaurants/:restaurant_id/menu`. Both require auth and return safe descriptions only.
 
-MCP Inspector and eval commands will be added in later phases. Do not treat the current server as a working cart, checkout, or MCP server.
+Cart routes: `GET /api/cart`, `POST /api/cart/items`, `POST /api/cart/reset`.
+
+Order routes: `POST /api/orders/preview`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:order_id`, `GET /api/orders/:order_id/events`, `POST /api/orders/:order_id/cancel`.
+
+MCP Inspector and eval commands will be added in later phases. `/mcp` is still reserved.
+
+### Cart and checkout examples
+
+Identity always comes from the bearer token or session cookie. Do not send `user_id`.
+
+```bash
+curl -s http://127.0.0.1:3000/api/cart -H "Authorization: Bearer $TOKEN"
+curl -s -X POST http://127.0.0.1:3000/api/cart/items -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "{\"dish_id\":\"D2114\",\"quantity\":1}"
+curl -s -X POST http://127.0.0.1:3000/api/orders/preview -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "{}"
+curl -s -X POST http://127.0.0.1:3000/api/orders -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "{\"confirmation_id\":\"$CONFIRMATION_ID\"}"
+```
+
+`POST /api/cart/items` accepts `operation` `add` (default), `set`, `remove`, or `replace`. Prices and totals are recomputed from PostgreSQL. Explicit `constraints.max_total` is a hard cart cap; the profile default budget is a soft preference. Preview returns a one-time confirmation ID and does not create an order. Placement requires that ID. Totals above the default budget need `confirm_budget_override: true`. Totals strictly above ₹2,000 also need `confirm_high_total: true`. Cookie sessions must send an `idempotency_key` on writes.
+
+Cancellation is allowed only while the order is `PLACED` or `ACCEPTED`. Tracking catches the simulator up from persisted planned timestamps.
 
 ### Dataset
 
@@ -137,18 +156,18 @@ Each successful call returns a new `{"token":"..."}` for a fresh isolated eval u
 
 ## Feature status
 
-| ID    | Feature                                                      | Status  |
-| ----- | ------------------------------------------------------------ | ------- |
-| M1    | Auth and profile                                             | done    |
-| M2    | Commerce API, filters, ETA, lifecycle, closed restaurants    | pending |
-| M3    | MCP server, eight tools, confirmation id                     | pending |
-| M4    | Genie agent, multi-turn, clarification, confirm before order | pending |
-| M5    | Guardrails in code                                           | pending |
-| M6    | Eval script and published results                            | pending |
-| G1    | Streaming replies and tool-call trace                        | pending |
-| G2    | Preference memory                                            | pending |
-| G3    | Live order tracking                                          | pending |
-| Bonus | Voice, Hinglish, group orders, time/weather suggestions      | pending |
+| ID    | Feature                                                      | Status                                     |
+| ----- | ------------------------------------------------------------ | ------------------------------------------ |
+| M1    | Auth and profile                                             | done                                       |
+| M2    | Commerce API, filters, ETA, lifecycle, closed restaurants    | REST done; MCP pending                     |
+| M3    | MCP server, eight tools, confirmation id                     | pending                                    |
+| M4    | Genie agent, multi-turn, clarification, confirm before order | pending                                    |
+| M5    | Guardrails in code                                           | cart/checkout REST done; MCP/agent pending |
+| M6    | Eval script and published results                            | pending                                    |
+| G1    | Streaming replies and tool-call trace                        | pending                                    |
+| G2    | Preference memory                                            | pending                                    |
+| G3    | Live order tracking                                          | REST polling done; UI pending              |
+| Bonus | Voice, Hinglish, group orders, time/weather suggestions      | pending                                    |
 
 ## Eval results
 
@@ -156,20 +175,22 @@ No eval run has been executed. This section will record model, date, commit, tas
 
 ## AI usage log
 
-| Date       | Tool / model            | Work                                                                                                                                                 | Human verification                                                                                                                                                                |
-| ---------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-26 | Cursor agent            | Dataset reconnaissance, research, original plan and architecture draft                                                                               | User reviewed planning docs before implementation                                                                                                                                 |
-| 2026-12-26 | Cursor agent (Composer) | Rewrote working plan without process gates; added starting workspace, `.env.example`, dataset copy, and progress tracking                            | Local `pnpm install`, `typecheck`, `test`, `lint`, and `format:check` passed                                                                                                      |
-| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 1: catalogue schema freeze, aliases, description isolation, deterministic profiler, MCP v2 transport spike, AI SDK provider import | `pnpm data:profile` exited 0 with 120/3000/40 and CSV parity; `pnpm spike:mcp` listed and called `spike_ping` in modern and legacy modes; `pnpm test` 10/10                       |
-| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 2: Postgres schema, migrations, transaction helper, idempotent catalogue seed, city centroids, DB-backed readiness                 | Clean volume `pnpm db:migrate` + `pnpm db:seed` produced 120/3000/6; repeated seed stayed stable; `pnpm test` 20/20; live `GET /health/ready` 200; reserved judge paths still 501 |
-| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 3: Argon2id signup/login/logout, profile GET/PATCH, eval token isolation, demo seed, CSRF cookie checks                            | `pnpm test` 25/25; live eval token 200 with distinct users; unauthenticated profile 401; invalid eval diet 400; `/mcp` still 501                                                  |
-| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 4: pure policy, authenticated search and menu GET routes, safe descriptions, ETA and price comparators                             | `pnpm test` 40/40; live spicy Bengaluru search returned D2114 at ₹272 / 19 min; injection menus omitted raw text; `/mcp` still 501                                                |
+| Date       | Tool / model            | Work                                                                                                                                                 | Human verification                                                                                                                                                                               |
+| ---------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-26 | Cursor agent            | Dataset reconnaissance, research, original plan and architecture draft                                                                               | User reviewed planning docs before implementation                                                                                                                                                |
+| 2026-12-26 | Cursor agent (Composer) | Rewrote working plan without process gates; added starting workspace, `.env.example`, dataset copy, and progress tracking                            | Local `pnpm install`, `typecheck`, `test`, `lint`, and `format:check` passed                                                                                                                     |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 1: catalogue schema freeze, aliases, description isolation, deterministic profiler, MCP v2 transport spike, AI SDK provider import | `pnpm data:profile` exited 0 with 120/3000/40 and CSV parity; `pnpm spike:mcp` listed and called `spike_ping` in modern and legacy modes; `pnpm test` 10/10                                      |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 2: Postgres schema, migrations, transaction helper, idempotent catalogue seed, city centroids, DB-backed readiness                 | Clean volume `pnpm db:migrate` + `pnpm db:seed` produced 120/3000/6; repeated seed stayed stable; `pnpm test` 20/20; live `GET /health/ready` 200; reserved judge paths still 501                |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 3: Argon2id signup/login/logout, profile GET/PATCH, eval token isolation, demo seed, CSRF cookie checks                            | `pnpm test` 25/25; live eval token 200 with distinct users; unauthenticated profile 401; invalid eval diet 400; `/mcp` still 501                                                                 |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 4: pure policy, authenticated search and menu GET routes, safe descriptions, ETA and price comparators                             | `pnpm test` 40/40; live spicy Bengaluru search returned D2114 at ₹272 / 19 min; injection menus omitted raw text; `/mcp` still 501                                                               |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 5–6: transactional cart mutations, hashed expiring confirmations, atomic placement, simulator catch-up, and cancellation           | `pnpm test` 71/71; live eval → search → menu → cart → preview → place → track → cancel; unsafe peanut add 403; stale confirmation 409; duplicate place returned the same order; `/mcp` still 501 |
 
 ## Known limitations
 
 - This is a simulator: no payments, restaurant dispatch, or real delivery.
-- Cart, checkout, and `/mcp` tools are not implemented yet.
+- `/mcp` tools, Genie, and the web UI are not implemented yet.
 - Phase 1 spike tool `spike_ping` is throwaway evidence only and is not exposed by the API.
-- Cart, order, and conversation tables exist, but cart/checkout APIs do not.
-- Phases 2–4 were validated on local Docker Postgres. There is no separate staging deploy yet.
+- Order tracking currently uses REST polling. SSE is reserved for a later UI phase.
+- External MCP clients will receive confirmation IDs; the server can verify possession and binding, but cannot prove a human in another app actually approved.
+- Phases 2–6 were validated on local Docker Postgres. There is no separate staging deploy yet.
 - Eval results and a live URL are not available yet.

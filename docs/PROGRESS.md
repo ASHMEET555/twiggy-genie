@@ -29,7 +29,9 @@ Do not rename:
 | Phase 2 — schema, migrations, catalogue seed       | done        |
 | Phase 3 — auth, profile, eval token                | done        |
 | Phase 4 — policy, search, menu                     | done        |
-| Phases 5–12                                        | not started |
+| Phase 5 — cart                                     | done        |
+| Phase 6 — checkout and lifecycle                   | done        |
+| Phases 7–12                                        | not started |
 | Bonus                                              | not started |
 
 ## Update rule

@@ -2,7 +2,7 @@
 
 **Track:** India AI Open · Round 2 · AI Engineer (Build)  
 **Planning date:** 26 December 2026  
-**Status:** Phases 1–4 complete; Phases 5–12 have not started  
+**Status:** Phases 1–6 complete; Phases 7–12 have not started  
 **Companion:** [ARCHITECTURE.md](ARCHITECTURE.md) (technical design, contracts, data model, and failure handling)  
 **Original planning draft:** [docs/plan-original.md](docs/plan-original.md)
 
@@ -19,8 +19,8 @@ This is the working plan. Progress is tracked here, in [README.md](README.md), a
 | Phase 2 — schema and seed                      | done    | `packages/db`, `pnpm db:migrate`, `pnpm db:seed`  |
 | Phase 3 — auth, profile, eval token            | done    | README test logins, `POST /api/eval/token`        |
 | Phase 4 — policy, search, menu                 | done    | GET `/api/restaurants`, GET menu, `packages/core` |
-| Phase 5 — cart                                 | pending | ARCHITECTURE.md                                   |
-| Phase 6 — checkout and lifecycle               | pending | ARCHITECTURE.md                                   |
+| Phase 5 — cart                                 | done    | REST `/api/cart`, shared cart service             |
+| Phase 6 — checkout and lifecycle               | done    | REST preview/place/track/cancel                   |
 | Phase 7 — MCP `/mcp` and eight tools           | pending | README required contract                          |
 | Phase 8 — Genie agent                          | pending | README AI usage log                               |
 | Phase 9 — web app                              | pending | README feature status                             |
@@ -198,7 +198,7 @@ twiggy-genie/
 
 Keep `.env`, auth tokens, logs, database dumps and personal addresses out of Git. The challenge dataset is published at the organizer URL above and is copied unchanged under `data/twiggy_genie_v1/`. Keep API, MCP and agent code small and testable.
 
-Starting files already present: workspace packages, TypeScript/ESLint/Prettier/Vitest, Docker Compose Postgres, `.env.example`, required-name constants, catalogue migrations/seed, health endpoints, auth/profile/eval token, and local search/menu GET routes. Cart, checkout, MCP, agent, and UI are not implemented yet.
+Starting files already present: workspace packages, TypeScript/ESLint/Prettier/Vitest, Docker Compose Postgres, `.env.example`, required-name constants, catalogue migrations/seed, health endpoints, auth/profile/eval token, local search/menu GET routes, cart REST, and checkout/lifecycle REST. MCP, agent, and UI are not implemented yet.
 
 ## 4. Implementation sequence
 
@@ -339,4 +339,4 @@ Primary documentation consulted via web search on 26 Dec 2026. Use the installed
 - [R12] [Railway PostgreSQL](https://docs.railway.com/databases/postgresql)
 - [R13] [Railway health checks](https://docs.railway.com/deployments/healthchecks)
 
-**Decision status:** stack, assumed ETA constants, zero fees, no real payment, cancellation window, demo centroid, default-vs-explicit budget, cross-restaurant cart behavior, and exact tool arguments are design proposals, not requirements explicitly specified by the organizer. Confirm or revise at Phase 1; document any change in both architecture and README. Dataset analysis, research, the starting workspace, Phase 1 profiling, Phase 2 schema/seed, Phase 3 auth/profile/eval token, and local Phase 4 policy/search/menu exist; cart, checkout, MCP, agent, evals, and deploy have not been implemented.
+**Decision status:** stack, assumed ETA constants, zero fees, no real payment, cancellation window, demo centroid, default-vs-explicit budget, cross-restaurant cart behavior, and exact tool arguments are design proposals, not requirements explicitly specified by the organizer. Confirm or revise at Phase 1; document any change in both architecture and README. Dataset analysis, research, the starting workspace, Phase 1 profiling, Phase 2 schema/seed, Phase 3 auth/profile/eval token, Phase 4 policy/search/menu, Phase 5 cart, and Phase 6 checkout/lifecycle exist; MCP, agent, evals, and deploy have not been implemented.
