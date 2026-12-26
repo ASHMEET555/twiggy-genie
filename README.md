@@ -2,7 +2,7 @@
 
 Safe conversational food ordering over MCP. The language model interprets the request; the commerce service decides what may happen.
 
-**Status:** Phase 1 complete. Catalogue integrity, profiler reports, and the MCP/AI dependency spike are in place. Commerce, MCP tools, Genie chat, evals, and deploy are not implemented yet.
+**Status:** Phases 1–2 complete. Catalogue integrity, profiler reports, Postgres schema, and deterministic seed are in place. Commerce, MCP tools, Genie chat, evals, and deploy are not implemented yet.
 
 Challenge brief: [docs/BRIEF.md](docs/BRIEF.md)  
 Working plan: [plan.md](plan.md)  
@@ -50,6 +50,8 @@ Prerequisites:
 pnpm install
 cp .env.example .env
 docker compose up -d db
+pnpm db:migrate
+pnpm db:seed
 pnpm typecheck
 pnpm test
 pnpm data:profile
@@ -59,14 +61,18 @@ pnpm dev
 
 On Windows PowerShell, copy the env file with `Copy-Item .env.example .env`.
 
-The current `pnpm dev` process only starts a placeholder API on `PORT` (default 3000) with:
+`pnpm db:migrate` applies SQL migrations from `packages/db/migrations`. `pnpm db:seed` upserts the canonical JSON catalogue, preserves `R`/`D` IDs and `is_open`, stores raw descriptions separately from safe display text, and writes city centroids from catalogue means. Re-running seed does not create users or orders.
+
+The current `pnpm dev` process starts the API on `PORT` (default 3000) with:
 
 - `GET /health/live` — process is up
-- `GET /health/ready` — process is up; database readiness is not wired yet
+- `GET /health/ready` — database migrated and seeded (`120` restaurants, `3000` dishes, `6` city centroids)
+
+`POST /api/eval/token` and `/mcp` are reserved and currently return `501`.
 
 `pnpm data:profile` validates the catalogue and writes `reports/data-profile.json` plus `reports/data-profile.md`. `pnpm spike:mcp` runs a throwaway MCP transport check; it is not the judge `/mcp` server.
 
-Database migrate/seed, MCP Inspector, and eval commands will be added in later phases. Do not treat this placeholder as a working commerce or MCP server.
+MCP Inspector and eval commands will be added in later phases. Do not treat the current server as a working commerce or MCP server.
 
 ### Dataset
 
@@ -107,7 +113,7 @@ Copy [`.env.example`](.env.example) to `.env`. Never commit `.env`.
 
 ## Test logins
 
-No demo users exist yet. After auth and seed land, this section will list sandbox-only credentials and the exact eval-token curl. Until then there is no login.
+No demo users exist yet. Catalogue seed does not create accounts. After auth lands, this section will list sandbox-only credentials and the exact eval-token curl. Until then there is no login.
 
 ## Feature status
 
@@ -130,15 +136,18 @@ No eval run has been executed. This section will record model, date, commit, tas
 
 ## AI usage log
 
-| Date       | Tool / model            | Work                                                                                                                                                 | Human verification                                                                                                                                          |
-| ---------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-26 | Cursor agent            | Dataset reconnaissance, research, original plan and architecture draft                                                                               | User reviewed planning docs before implementation                                                                                                           |
-| 2026-12-26 | Cursor agent (Composer) | Rewrote working plan without process gates; added starting workspace, `.env.example`, dataset copy, and progress tracking                            | Local `pnpm install`, `typecheck`, `test`, `lint`, and `format:check` passed                                                                                |
-| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 1: catalogue schema freeze, aliases, description isolation, deterministic profiler, MCP v2 transport spike, AI SDK provider import | `pnpm data:profile` exited 0 with 120/3000/40 and CSV parity; `pnpm spike:mcp` listed and called `spike_ping` in modern and legacy modes; `pnpm test` 10/10 |
+| Date       | Tool / model            | Work                                                                                                                                                 | Human verification                                                                                                                                                                |
+| ---------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-26 | Cursor agent            | Dataset reconnaissance, research, original plan and architecture draft                                                                               | User reviewed planning docs before implementation                                                                                                                                 |
+| 2026-12-26 | Cursor agent (Composer) | Rewrote working plan without process gates; added starting workspace, `.env.example`, dataset copy, and progress tracking                            | Local `pnpm install`, `typecheck`, `test`, `lint`, and `format:check` passed                                                                                                      |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 1: catalogue schema freeze, aliases, description isolation, deterministic profiler, MCP v2 transport spike, AI SDK provider import | `pnpm data:profile` exited 0 with 120/3000/40 and CSV parity; `pnpm spike:mcp` listed and called `spike_ping` in modern and legacy modes; `pnpm test` 10/10                       |
+| 2026-12-26 | Cursor agent (Composer) | Implemented Phase 2: Postgres schema, migrations, transaction helper, idempotent catalogue seed, city centroids, DB-backed readiness                 | Clean volume `pnpm db:migrate` + `pnpm db:seed` produced 120/3000/6; repeated seed stayed stable; `pnpm test` 20/20; live `GET /health/ready` 200; reserved judge paths still 501 |
 
 ## Known limitations
 
 - This is a simulator: no payments, restaurant dispatch, or real delivery.
-- The current server is a health placeholder, not Twiggy commerce or MCP.
-- Phase 1 spike tool `spike_ping` is throwaway evidence only and is not exposed by the placeholder API.
+- The current server exposes health checks only. Commerce REST, eval token, and `/mcp` are not implemented.
+- Phase 1 spike tool `spike_ping` is throwaway evidence only and is not exposed by the API.
+- Schema tables for auth, carts, and orders exist, but signup, carts, checkout, and MCP tools do not.
+- Phase 2 was validated on local Docker Postgres, including a wiped volume. There is no separate staging deploy yet.
 - Test logins, eval results, and a live URL are not available yet.

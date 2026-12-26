@@ -2,7 +2,7 @@
 
 **Revision:** v0.1 (proposed) · 26 December 2026  
 **Companion:** [plan.md](plan.md) — problem analysis, actual dataset findings, research references, and phased implementation.  
-**Status:** target architecture. Phase 1 catalogue schema, isolation helpers, and profiler exist. Commerce, MCP judge tools, agent, and deploy are not implemented. Exact organizer-mandated endpoints/tool names are marked **REQUIRED**; other contracts are design choices to freeze with tests in phase 7.
+**Status:** target architecture. Phases 1–2 exist: catalogue schema/profiler, Postgres migrations, and deterministic seed. Commerce, MCP judge tools, agent, and deploy are not implemented. Exact organizer-mandated endpoints/tool names are marked **REQUIRED**; other contracts are design choices to freeze with tests in phase 7.
 
 ## 1. Architecture goals and invariants
 
@@ -82,7 +82,7 @@ Use dependency direction UI → API/MCP adapters → domain → repositories/DB.
 - **App:** TypeScript, strict, Node LTS, Express 5, pnpm; Vite/React/Tailwind. Docker serves compiled SPA and API under one port. Use long-running container, not ephemeral functions for SSE or periodic lifecycle worker.
 - **MCP:** v2 official SDK stable line: `@modelcontextprotocol/server`, `@modelcontextprotocol/express`, `@modelcontextprotocol/client`. SDK per-request factory with authenticated context; SDK adapter handles negotiated modern and legacy wire protocol. Test legacy 2025-style initial handshake as judge clients may use it. Use v2 docs [R1–R3] in plan. If dependency/client interoperability fails during spike, fallback to explicitly pinned maintained v1; document exact tested fallback, never mix imports.
 - **Agent:** AI SDK Core for tool schema adaptation and streaming; configure `@ai-sdk/groq` `openai/gpt-oss-120b` first, benchmark small alternative. Official client `listTools` and `callTool`; adapt to AI SDK with shared local Zod schemas, verify advertised names/schema shape match. Real HTTP rather than in-process fake invocation. Prefer sequential operations; cap 8 tool steps per turn (configurable up to 12 for longer edits).
-- **DB:** PostgreSQL 16+ with pg + Drizzle migration/schema layer. Explicit database locks for critical operations. No Redis, vectors, message broker or paid mapping service needed.
+- **DB:** PostgreSQL 16+ with `pg` and explicit SQL migrations in `packages/db/migrations`. `drizzle-orm` is installed for later query work; Phase 2 uses parameterized SQL and a transaction helper. Explicit database locks for critical operations. No Redis, vectors, message broker or paid mapping service needed.
 - **Local:** Docker Compose PostgreSQL, pnpm app. **Public deploy:** Railway or equivalent persistent Docker host + private Postgres, platform TLS, env config, health endpoints, keep live while evaluated. Optional external OAuth for native discovery later; static bearer judge contract must remain supported.
 - **Sources:** see numbered references in plan.md. In particular MCP official SDK [R1–R5], AI SDK tool loops [R6], Groq model tool support [R8–R9], PostgreSQL locking [R10], OWASP auth/injection guidance [R11]. These support decisions; version/API exact signatures verified in implementation spike.
 
@@ -120,7 +120,8 @@ Use UTC timestamptz timestamps. All quantities and money integers (rupees; if la
 | profiles | `user_id PK/FK users`, city enum or checked string, address_label text, lat/lng doubles valid ranges, is_demo_address bool, diet enum veg/jain/eggetarian/nonveg, allergens text[] normalized allowed tags, default_budget int >0, version bigint >=1, updated_at |
 | auth_tokens | token_hash PK, user_id FK, scope WEB_SESSION/MCP/EVAL or approved combinations, created_at/expires_at/revoked_at, last_seen optional. Separate credential from eval user identity; no plaintext token storage. |
 | restaurants | id text PK `Rnnn`, name, city, cuisine, raw_description (restricted), safe_description generated trusted template, lat/lng, rating numeric, open_hours, is_open bool, price_band 1..4, catalogue_version |
-| dishes | id text PK `Dnnnn`, restaurant_id FK, name, veg_type enum veg/egg/nonveg, jain_friendly boolean, spice_level int 0..5, allergens text[], price int >=0 (seed >0), prep_minutes int >=0, rating numeric 0..5, catalogue_version |
+| dishes | id text PK `Dnnnn`, restaurant_id FK, name, veg_type enum veg/egg/nonveg, jain_friendly boolean, spice_level int 0..5, allergens text[], price int >=0 (seed >0), prep_minutes int >=0, rating numeric 0..5, catalogue_version. Implemented CHECK: price > 0, Jain implies veg, allergens subset of the seven catalogue tags. |
+| city_centroids | city PK, lat/lng doubles from catalogue restaurant means. Used later for eval/demo addresses, not as a real user location. |
 | carts | id uuid PK, user_id FK, state ACTIVE/ORDERED/ABANDONED, version bigint >=1, constraints JSONB typed, created_at/updated_at. Partial unique index one ACTIVE per user. New active cart on next order or empty active cart creation transaction. |
 | cart_items | cart_id FK, dish_id FK, quantity int 1..99, PK(cart_id,dish_id). Current price from dish join; no user-supplied price. |
 | confirmations | id uuid PK internal; token_hash unique; user_id FK, cart_id FK, cart_version, profile_version, quote_hash, snapshot JSONB typed, total int, required_budget_ack bool, required_high_ack bool, created_at, expires_at, consumed_at nullable, invalidated_at nullable, optional placement_key_hash. Keep only hash of external confirmation string. |
@@ -221,7 +222,7 @@ All protected routes use caller identity from middleware; response codes 400 val
 | Method + path | Purpose |
 |---|---|
 | GET /health/live | process health |
-| GET /health/ready | database/schema readiness, no secrets |
+| GET /health/ready | implemented: migrated schema plus 120 restaurants, 3000 dishes, 6 centroids; no secrets |
 | POST /api/auth/signup | email/password/profile; create user in transaction |
 | POST /api/auth/login | verify credentials, set secure cookie |
 | POST /api/auth/logout | revoke session |
@@ -658,4 +659,4 @@ README final checklist:
 | ADR-15 Cancel early only | explicit policy absent from brief, realistic simulator transition | organizer specifies different cancellation window |
 | ADR-16 Provider configurable, Groq 120B baseline | documented tool calling and cost, sequential flow; benchmark against smaller/Gemini | quota/model regression or better measured benchmark |
 
-All ADRs except organizer requirements remain proposals until Phase 1 review. If changed, update plan, architecture, schema/tests and README together. **Do not treat proposed model/API versions, latency or cost goals as observed runtime success.** Completed so far: dataset analysis, research, required-name tracking, starting workspace, and Phase 1 catalogue profiling plus MCP/AI dependency spike. Commerce, judge MCP tools, agent, evals, deploy, and live benchmarks are not implemented.
+All ADRs except organizer requirements remain proposals until Phase 1 review. If changed, update plan, architecture, schema/tests and README together. **Do not treat proposed model/API versions, latency or cost goals as observed runtime success.** Completed so far: dataset analysis, research, required-name tracking, starting workspace, Phase 1 catalogue profiling plus MCP/AI dependency spike, and Phase 2 schema/seed. Commerce, judge MCP tools, agent, evals, deploy, and live benchmarks are not implemented. `GET /health/live` and `GET /health/ready` are wired; `POST /api/eval/token` and `/mcp` still return 501.

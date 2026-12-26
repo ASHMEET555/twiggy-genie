@@ -26,7 +26,8 @@ Do not rename:
 | Dataset copied to `data/twiggy_genie_v1/`          | ready       |
 | Required contract names tracked in code and README | ready       |
 | Phase 1 — profiler, integrity, dependency spike    | done        |
-| Phases 2–12                                        | not started |
+| Phase 2 — schema, migrations, catalogue seed       | done        |
+| Phases 3–12                                        | not started |
 | Bonus                                              | not started |
 
 ## Update rule
