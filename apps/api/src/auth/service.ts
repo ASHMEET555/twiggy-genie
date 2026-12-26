@@ -345,6 +345,13 @@ export async function patchProfile(
   }
 
   await withTransaction(async (client) => {
+    await client.query(`SELECT user_id FROM profiles WHERE user_id = $1 FOR UPDATE`, [
+      userId,
+    ]);
+    await client.query(
+      `SELECT id FROM carts WHERE user_id = $1 AND state = 'ACTIVE' FOR UPDATE`,
+      [userId],
+    );
     await client.query(
       `
       UPDATE profiles SET

@@ -2,7 +2,9 @@ import { createServer } from "node:http";
 import { REQUIRED_EVAL_TOKEN_PATH, REQUIRED_MCP_PATH } from "@twiggy/contracts";
 import { checkDatabaseReady } from "@twiggy/db";
 import { appOrigin, evalTokenEnabled } from "./auth/config.js";
+import { mutateCart, resetCart, viewCart } from "./commerce/cart.js";
 import { getMenu, searchRestaurants } from "./commerce/catalogue.js";
+import { CommerceError } from "./commerce/errors.js";
 import {
   clientIp,
   clearSessionCookieHeader,
@@ -57,6 +59,10 @@ export async function handle(
   try {
     await route(req, res);
   } catch (error) {
+    if (error instanceof CommerceError) {
+      sendJson(res, error.status, error.toBody());
+      return;
+    }
     const message = error instanceof Error ? error.message : "";
     if (message === "BODY_TOO_LARGE" || error instanceof SyntaxError) {
       sendJson(res, 400, {
@@ -256,6 +262,55 @@ async function route(
     const restaurantId = decodeURIComponent(menuMatch[1] ?? "");
     const result = await getMenu(auth.userId, restaurantId, parsedUrl.searchParams);
     sendJson(res, result.status, result.body);
+    return;
+  }
+
+  if (path === "/api/cart") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    if (method === "GET") {
+      sendJson(res, 200, { ok: true, cart: await viewCart(auth.userId) });
+      return;
+    }
+  }
+
+  if (method === "POST" && path === "/api/cart/items") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    if (!csrfOk(req, auth)) {
+      sendJson(res, 403, {
+        ok: false,
+        error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
+      });
+      return;
+    }
+    const cart = await mutateCart(auth.userId, await readJsonBody(req), {
+      requireIdempotencyKey: auth.via === "cookie",
+    });
+    sendJson(res, 200, { ok: true, cart });
+    return;
+  }
+
+  if (method === "POST" && path === "/api/cart/reset") {
+    const auth = await requireAuth(req, res);
+    if (!auth) {
+      return;
+    }
+    if (!csrfOk(req, auth)) {
+      sendJson(res, 403, {
+        ok: false,
+        error: { code: "FORBIDDEN", message: "CSRF origin check failed." },
+      });
+      return;
+    }
+    const cart = await resetCart(auth.userId, await readJsonBody(req), {
+      requireIdempotencyKey: auth.via === "cookie",
+    });
+    sendJson(res, 200, { ok: true, cart });
     return;
   }
 

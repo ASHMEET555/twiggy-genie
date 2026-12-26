@@ -30,6 +30,8 @@ export {
   proposedOrderTotal,
   queryTokensMatch,
   rangesContradict,
+  orderEtaMinutes,
+  restaurantEtaMinutes,
   restaurantOrderable,
   SIMULATOR_FEES_INR,
   spiceAllowed,

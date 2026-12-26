@@ -1,6 +1,6 @@
 import type { Diet, VegType } from "@twiggy/contracts";
 import { dishAllowedForDiet } from "./diet.js";
-import { dishEtaMinutes } from "./eta.js";
+import { dishEtaMinutes, travelMinutes, type Coordinates } from "./eta.js";
 
 export type PriceComparator = "under" | "at_most";
 
@@ -150,6 +150,25 @@ export function restaurantOrderable(
   profileCity: string,
 ): boolean {
   return restaurant.is_open && restaurant.city === profileCity;
+}
+
+export function restaurantEtaMinutes(
+  prepMinutes: readonly number[],
+  restaurant: Coordinates,
+  profile: Coordinates,
+): number {
+  const travel = travelMinutes(restaurant, profile);
+  if (prepMinutes.length === 0) {
+    return travel;
+  }
+  return Math.max(...prepMinutes) + travel;
+}
+
+export function orderEtaMinutes(restaurantEtas: readonly number[]): number | null {
+  if (restaurantEtas.length === 0) {
+    return null;
+  }
+  return Math.max(...restaurantEtas);
 }
 
 export function dishEligibleForProfile(
